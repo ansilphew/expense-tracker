@@ -1,0 +1,23 @@
+{
+  "name": "expense-tracker-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch server.js",
+    "start": "node server.js",
+    "test": "node --test tests/*.test.js",
+    "test:integration": "RUN_DB_TESTS=1 node --test tests/finance.integration.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
+    "helmet": "^8.1.0",
+    "mongoose": "^8.16.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.1"
+  }
+}

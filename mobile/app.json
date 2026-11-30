@@ -1,0 +1,19 @@
+{
+  "expo": {
+    "name": "Pocket \u2014 Expense Tracker",
+    "slug": "pocket-expense-tracker",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.pocket.expensetracker"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": ["expo-secure-store", "expo-notifications"]
+  }
+}
