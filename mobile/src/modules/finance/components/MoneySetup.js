@@ -1,99 +1,185 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, Pressable } from 'react-native';
+import { View, Pressable } from 'react-native';
+import Text from '../../../components/Typography';
 import Field from '../../../components/Field';
 import Button from '../../../components/Button';
-export default function MoneySetup({ mutate, busy, month, today, onChange }) {
-  const [kind, setKind] = useState('credit'),
+import DatePicker from '../../../components/DatePicker';
+import { colors } from '../../../constants/theme';
+export default function MoneySetup({
+  mutate,
+  busy,
+  today,
+  onChange,
+  section = 'income',
+}) {
+  const [kind, setKind] = useState(section === 'income' ? 'salary' : 'bill'),
     [title, setTitle] = useState(''),
     [amount, setAmount] = useState(''),
-    [day, setDay] = useState('1'),
-    [duration, setDuration] = useState('12'),
-    [start, setStart] = useState(month);
-  const key = useRef(null);
+    [date, setDate] = useState(today),
+    [duration, setDuration] = useState(''),
+    [error, setError] = useState('');
+  const key = useRef(null),
+    lock = useRef(false);
+  async function save() {
+    if (lock.current) return;
+    if (
+      !/^\d+(\.\d{1,2})?$/.test(amount) ||
+      Number(amount) <= 0 ||
+      Number(amount) > 1e9
+    ) {
+      setError('Enter a valid amount.');
+      return;
+    }
+    if (kind !== 'salary' && !title.trim()) {
+      setError('Enter a name.');
+      return;
+    }
+    if (
+      kind === 'emi' &&
+      (!/^\d+$/.test(duration) ||
+        Number(duration) < 1 ||
+        Number(duration) > 600)
+    ) {
+      setError('Enter 1–600 instalments.');
+      return;
+    }
+    setError('');
+    lock.current = true;
+    key.current ||= `manual-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const body =
+      kind === 'credit'
+        ? { title, amount: Number(amount), date, key: key.current }
+        : {
+            title: kind === 'salary' ? 'Salary' : title,
+            amount: Number(amount),
+            kind,
+            day: Number(date.slice(8, 10)),
+            start: date.slice(0, 7),
+            duration: kind === 'emi' ? Number(duration) : 0,
+          };
+    try {
+      if (
+        await mutate(
+          kind === 'credit' ? '/finance/credits' : '/finance/schedules',
+          body,
+        )
+      ) {
+        setAmount('');
+        setTitle('');
+        key.current = null;
+        onChange();
+      }
+    } finally {
+      lock.current = false;
+    }
+  }
   return (
-    <View style={{ padding: 20, borderRadius: 24, backgroundColor: 'white', gap: 15 }}>
-      <Text style={{ fontSize: 20, fontWeight: '700' }}>Plan your money</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {[
-          ['credit', 'Add money'],
-          ['salary', 'Salary'],
-          ['bill', 'Monthly bill'],
-          ['emi', 'EMI'],
-        ].map(([id, label]) => (
+    <View
+      style={{
+        padding: 18,
+        borderRadius: 20,
+        backgroundColor: 'white',
+        gap: 16,
+      }}
+    >
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {(section === 'income'
+          ? [
+              ['salary', 'Salary'],
+              ['credit', 'Other income'],
+            ]
+          : [
+              ['bill', 'Monthly bill'],
+              ['emi', 'EMI'],
+            ]
+        ).map(([id, label]) => (
           <Pressable
             key={id}
-            onPress={() => setKind(id)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: kind === id }}
+            onPress={() => {
+              setKind(id);
+              setError('');
+              key.current = null;
+            }}
             style={{
-              padding: 10,
+              padding: 12,
               borderRadius: 12,
-              backgroundColor: kind === id ? '#E9DCFF' : '#F7F5FA',
+              backgroundColor: kind === id ? colors.pale : colors.background,
             }}
           >
             <Text>{label}</Text>
           </Pressable>
         ))}
       </View>
+      {kind !== 'salary' && (
+        <Field
+          label={
+            kind === 'credit'
+              ? 'Income name'
+              : kind === 'emi'
+                ? 'EMI name'
+                : 'Bill name'
+          }
+          placeholder={
+            kind === 'bill'
+              ? 'House rent'
+              : kind === 'emi'
+                ? 'Car loan'
+                : 'Freelance work'
+          }
+          value={title}
+          onChangeText={setTitle}
+          maxLength={80}
+        />
+      )}
       <Field
-        label="Name"
-        placeholder={
-          kind === 'bill' ? 'House rent, electricity, water…' : 'Salary, opening balance…'
-        }
-        value={title}
-        onChangeText={setTitle}
-      />
-      <Field
-        label="Amount (₹)"
+        label={kind === 'salary' ? 'Salary amount (₹)' : 'Amount (₹)'}
         keyboardType="decimal-pad"
         value={amount}
         onChangeText={setAmount}
+        placeholder="0.00"
       />
+      <DatePicker
+        label={
+          kind === 'salary'
+            ? 'Salary date'
+            : kind === 'credit'
+              ? 'Received date'
+              : 'First payment date'
+        }
+        value={date}
+        onChange={setDate}
+      />
+      {kind === 'emi' && (
+        <Field
+          label="Number of instalments"
+          value={duration}
+          onChangeText={setDuration}
+          keyboardType="number-pad"
+          placeholder="12"
+        />
+      )}
       {kind !== 'credit' && (
-        <>
-          <Field
-            label="Monthly due day (1–31)"
-            keyboardType="number-pad"
-            value={day}
-            onChangeText={setDay}
-          />
-          <Field label="Start month (YYYY-MM)" value={start} onChangeText={setStart} />
-          {kind === 'emi' && (
-            <Field
-              label="Duration in months"
-              keyboardType="number-pad"
-              value={duration}
-              onChangeText={setDuration}
-            />
-          )}
-          <Text style={{ color: '#817A8D', fontSize: 12 }}>
-            Short months use their last day. Balance changes only when you confirm payment or salary
-            receipt.
-          </Text>
-        </>
+        <Text style={{ fontSize: 12, color: colors.muted }}>
+          Repeats monthly on this day. For shorter months, we use the last day.
+        </Text>
+      )}
+      {!!error && (
+        <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+          {error}
+        </Text>
       )}
       <Button
-        title={kind === 'credit' ? 'Add to balance' : 'Save schedule'}
+        title={
+          kind === 'salary'
+            ? 'Save salary'
+            : kind === 'credit'
+              ? 'Save income'
+              : 'Save payment'
+        }
         loading={busy}
-        onPress={async () => {
-          if (!key.current)
-            key.current = `manual-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-          const body =
-            kind === 'credit'
-              ? { title, amount: Number(amount), date: today, key: key.current }
-              : {
-                  title,
-                  amount: Number(amount),
-                  kind,
-                  day: Number(day),
-                  start,
-                  duration: kind === 'emi' ? Number(duration) : 0,
-                };
-          if (await mutate(kind === 'credit' ? '/finance/credits' : '/finance/schedules', body)) {
-            setTitle('');
-            setAmount('');
-            key.current = null;
-            onChange();
-          }
-        }}
+        onPress={save}
       />
     </View>
   );

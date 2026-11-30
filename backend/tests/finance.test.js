@@ -11,3 +11,11 @@ test('EMI duration includes first month and excludes completed months', () => {
   assert.equal(dueDate(s, '2027-01'), '2027-01-10');
   assert.equal(dueDate(s, '2027-02'), null);
 });
+
+import { salaryPayment } from '../src/modules/finance/finance.validation.js';
+test('salary supports no deduction, fractional deductions and full deduction without double expense',()=>{
+  assert.deepEqual(salaryPayment(100.5, 0.25),{grossAmount:100.5,deduction:0.25,amount:100.25});
+  assert.equal(salaryPayment(100).amount,100);
+  assert.equal(salaryPayment(100,100).amount,0);
+  for(const deduction of [-1,101,NaN,Infinity,'10',0.001])assert.throws(()=>salaryPayment(100,deduction));
+});

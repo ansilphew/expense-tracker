@@ -5,29 +5,46 @@ import {
   Platform,
   ScrollView,
   View,
-  Text,
   Pressable,
   StyleSheet,
 } from 'react-native';
+import Text from '../../../components/Typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import DatePicker from '../../../components/DatePicker';
 import Field from '../../../components/Field';
 import Button from '../../../components/Button';
 import { colors } from '../../../constants/theme';
 import { localDate } from '../../../utils/format';
 import { expenseApi } from '../expense.api';
-export default function ExpenseForm({ expense, categories, onClose, onSaved }) {
+export default function ExpenseForm({
+  expense,
+  categories,
+  onClose,
+  onSaved,
+  initialDate,
+}) {
+  const scheduled = !!expense?.paymentKey;
   const [title, setTitle] = useState(expense?.title || '');
   const [amount, setAmount] = useState(expense ? String(expense.amount) : '');
-  const [category, setCategory] = useState(expense?.category || categories[0]?.id || 'food');
-  const [date, setDate] = useState(expense?.date || localDate());
+  const [category, setCategory] = useState(
+    expense?.category || categories[0]?.id || 'food',
+  );
+  const [date, setDate] = useState(expense?.date || initialDate || localDate());
   const [note, setNote] = useState(expense?.note || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showNote, setShowNote] = useState(!!expense?.note);
   const [confirmDelete, setConfirmDelete] = useState(false);
   async function save() {
-    if (!title.trim() || !/^\d+(\.\d{1,2})?$/.test(amount) || Number(amount) <= 0) {
-      setError('Enter a title and a positive amount with up to two decimal places.');
+    if (
+      !title.trim() ||
+      !/^\d+(\.\d{1,2})?$/.test(amount) ||
+      Number(amount) <= 0
+    ) {
+      setError(
+        'Enter a title and a positive amount with up to two decimal places.',
+      );
       return;
     }
     if (
@@ -64,122 +81,208 @@ export default function ExpenseForm({ expense, categories, onClose, onSaved }) {
     }
   }
   return (
-    <Modal visible animationType="slide" onRequestClose={() => !busy && onClose()}>
-      <SafeAreaView style={styles.safe}>
-        <KeyboardAvoidingView
-          style={{ flex: 1 }}
-          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        >
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
-            <View style={styles.header}>
-              <View>
-                <Text style={styles.heading}>{expense ? 'Edit expense' : 'Add an expense'}</Text>
-                <Text style={styles.subtitle}>A little tracking. A lot more clarity.</Text>
-              </View>
-              <Pressable
-                accessibilityLabel="Close form"
-                accessibilityRole="button"
-                disabled={busy}
-                onPress={onClose}
-                style={{ padding: 10 }}
-              >
-                <Ionicons name="close" size={24} color={colors.ink} />
-              </Pressable>
-            </View>
-            <Field
-              label="What was it for?"
-              placeholder="e.g. Coffee with friends"
-              value={title}
-              onChangeText={setTitle}
-              maxLength={80}
-            />
-            <Field
-              label="Amount (₹)"
-              placeholder="0.00"
-              keyboardType="decimal-pad"
-              value={amount}
-              onChangeText={setAmount}
-            />
-            <Text style={styles.label}>Category</Text>
-            <View style={styles.categories}>
-              {categories.map((item) => (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: category === item.id }}
-                  key={item.id}
-                  onPress={() => setCategory(item.id)}
-                  style={[styles.chip, category === item.id && styles.selected]}
-                >
-                  <Ionicons
-                    name={item.icon}
-                    size={18}
-                    color={category === item.id ? colors.primary : colors.muted}
-                  />
-                  <Text style={{ color: colors.ink, fontSize: 12 }}>{item.name}</Text>
-                </Pressable>
-              ))}
-            </View>
-            <Field
-              label="Date (YYYY-MM-DD)"
-              placeholder="YYYY-MM-DD"
-              value={date}
-              onChangeText={setDate}
-              maxLength={10}
-            />
-            <Field
-              label="Note (optional)"
-              placeholder="Anything you want to remember"
-              value={note}
-              onChangeText={setNote}
-              maxLength={500}
-              multiline
-            />
-            {!!error && (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
-              </Text>
-            )}
-            <Button
-              title={expense ? 'Save changes' : 'Save expense'}
-              onPress={save}
-              loading={busy}
-            />
-            {expense &&
-              (confirmDelete ? (
-                <View style={{ gap: 12 }}>
-                  <Text style={styles.error}>Delete this expense permanently?</Text>
-                  <Button title="Yes, delete expense" onPress={remove} disabled={busy} secondary />
-                  <Button
-                    title="Keep expense"
-                    onPress={() => setConfirmDelete(false)}
-                    disabled={busy}
-                    secondary
-                  />
+    <Modal
+      visible
+      transparent
+      animationType="slide"
+      onRequestClose={() => !busy && onClose()}
+    >
+      <View style={styles.overlay}>
+        <SafeAreaView edges={['bottom']} style={styles.safe}>
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          >
+            <ScrollView
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={styles.content}
+            >
+              <View style={styles.handle} />
+              <View style={styles.header}>
+                <View>
+                  <Text style={styles.heading}>
+                    {expense ? 'Edit expense' : 'Add an expense'}
+                  </Text>
+                  <Text style={styles.subtitle}>
+                    A little tracking. A lot more clarity.
+                  </Text>
                 </View>
-              ) : (
                 <Pressable
+                  accessibilityLabel="Close form"
                   accessibilityRole="button"
                   disabled={busy}
-                  onPress={() => setConfirmDelete(true)}
-                  style={{ padding: 14, alignItems: 'center' }}
+                  onPress={onClose}
+                  style={{ padding: 10 }}
                 >
-                  <Text style={styles.error}>Delete expense</Text>
+                  <Ionicons name="close" size={24} color={colors.ink} />
                 </Pressable>
-              ))}
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
+              </View>
+              {scheduled ? (
+                <View style={{ gap: 12 }}>
+                  <Text style={{ fontSize: 20, fontWeight: '600' }}>
+                    {expense.title}
+                  </Text>
+                  <Text>
+                    ₹{expense.amount} · {expense.date}
+                  </Text>
+                  <Text style={{ color: colors.muted }}>
+                    This is a scheduled payment. To correct it, delete the
+                    payment, update its schedule, and mark it paid again.
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  <Field
+                    label="What was it for?"
+                    placeholder="e.g. Coffee with friends"
+                    value={title}
+                    onChangeText={setTitle}
+                    maxLength={80}
+                  />
+                  <Field
+                    label="Amount (₹)"
+                    placeholder="0.00"
+                    keyboardType="decimal-pad"
+                    value={amount}
+                    onChangeText={setAmount}
+                  />
+                  <Text style={styles.label}>Category</Text>
+                  <View style={styles.categories}>
+                    {categories.map((item) => (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: category === item.id }}
+                        key={item.id}
+                        onPress={() => setCategory(item.id)}
+                        style={[
+                          styles.chip,
+                          category === item.id && styles.selected,
+                        ]}
+                      >
+                        <Ionicons
+                          name={item.icon}
+                          size={18}
+                          color={
+                            category === item.id ? colors.primary : colors.muted
+                          }
+                        />
+                        <Text style={{ color: colors.ink, fontSize: 12 }}>
+                          {item.name}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                  <DatePicker
+                    label="Expense date"
+                    value={date}
+                    onChange={setDate}
+                    disabled={busy}
+                  />
+                  {showNote ? (
+                    <Field
+                      label="Note (optional)"
+                      placeholder="Anything you want to remember"
+                      value={note}
+                      onChangeText={setNote}
+                      maxLength={500}
+                      multiline
+                    />
+                  ) : (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => setShowNote(true)}
+                    >
+                      <Text style={{ color: colors.primary }}>
+                        + Add a note
+                      </Text>
+                    </Pressable>
+                  )}
+                </>
+              )}
+              {!!error && (
+                <Text accessibilityRole="alert" style={styles.error}>
+                  {error}
+                </Text>
+              )}
+              {!scheduled && (
+                <Button
+                  title={expense ? 'Save changes' : 'Save expense'}
+                  onPress={save}
+                  loading={busy}
+                />
+              )}
+              {expense &&
+                (confirmDelete ? (
+                  <View style={{ gap: 12 }}>
+                    <Text style={styles.error}>
+                      Delete this expense permanently?
+                    </Text>
+                    <Button
+                      title="Yes, delete expense"
+                      onPress={remove}
+                      disabled={busy}
+                      secondary
+                    />
+                    <Button
+                      title="Keep expense"
+                      onPress={() => setConfirmDelete(false)}
+                      disabled={busy}
+                      secondary
+                    />
+                  </View>
+                ) : (
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={busy}
+                    onPress={() => setConfirmDelete(true)}
+                    style={{ padding: 14, alignItems: 'center' }}
+                  >
+                    <Text style={styles.error}>Delete expense</Text>
+                  </Pressable>
+                ))}
+            </ScrollView>
+          </KeyboardAvoidingView>
+        </SafeAreaView>
+      </View>
     </Modal>
   );
 }
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.surface },
-  content: { padding: 24, gap: 20, width: '100%', maxWidth: 600, alignSelf: 'center' },
+  overlay: {
+    flex: 1,
+    backgroundColor: '#11271F66',
+    justifyContent: 'flex-end',
+  },
+  safe: {
+    height: '90%',
+    maxHeight: 850,
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
+    backgroundColor: colors.background,
+    borderTopLeftRadius: 30,
+    borderTopRightRadius: 30,
+    overflow: 'hidden',
+  },
+  handle: {
+    width: 38,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#CED5C9',
+    alignSelf: 'center',
+  },
+  content: {
+    padding: 24,
+    gap: 20,
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
+  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginVertical: 16,
+    marginVertical: 2,
   },
   heading: { fontSize: 25, fontWeight: '700', color: colors.ink },
   subtitle: { fontSize: 12, color: colors.muted, marginTop: 8 },

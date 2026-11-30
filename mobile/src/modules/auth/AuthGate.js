@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Platform, ScrollView } from 'react-native';
+import { View, Platform, ScrollView } from 'react-native';
+import Text from '../../components/Typography';
 import * as SecureStore from 'expo-secure-store';
 import { request, setToken } from '../../api/client';
 import Field from '../../components/Field';
@@ -14,7 +15,10 @@ export default function AuthGate({ children }) {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   useEffect(() => {
-    (Platform.OS === 'web' ? Promise.resolve(null) : SecureStore.getItemAsync('luma-session'))
+    (Platform.OS === 'web'
+      ? Promise.resolve(null)
+      : SecureStore.getItemAsync('luma-session')
+    )
       .then((v) => {
         if (v) {
           const s = JSON.parse(v);
@@ -31,12 +35,24 @@ export default function AuthGate({ children }) {
     } catch {}
     setToken(null);
     setSession(null);
-    if (Platform.OS !== 'web') await SecureStore.deleteItemAsync('luma-session');
+    setRegister(false);
+    setPassword('');
+    setError('');
+    if (Platform.OS !== 'web')
+      await SecureStore.deleteItemAsync('luma-session');
+  }
+  async function updateUser(user) {
+    const next = { ...session, user };
+    if (Platform.OS !== 'web')
+      await SecureStore.setItemAsync('luma-session', JSON.stringify(next));
+    setSession(next);
   }
   if (!ready) return <Text>Loading…</Text>;
   if (session)
     return (
-      <SessionContext.Provider value={{ session, logout }}>{children}</SessionContext.Provider>
+      <SessionContext.Provider value={{ session, logout, updateUser }}>
+        {children}
+      </SessionContext.Provider>
     );
   return (
     <ScrollView
@@ -45,12 +61,18 @@ export default function AuthGate({ children }) {
         flexGrow: 1,
         justifyContent: 'center',
         padding: 28,
-        backgroundColor: '#F8F7FB',
+        backgroundColor: '#F8F8F2',
       }}
     >
-      <View style={{ gap: 20, maxWidth: 480, width: '100%', alignSelf: 'center' }}>
-        <Text style={{ fontSize: 42, fontWeight: '800', color: '#9670E4' }}>Luma.</Text>
-        <Text>{register ? 'Create your private money workspace' : 'Welcome back'}</Text>
+      <View
+        style={{ gap: 20, maxWidth: 480, width: '100%', alignSelf: 'center' }}
+      >
+        <Text style={{ fontSize: 42, fontWeight: '800', color: '#174D3C' }}>
+          Luma.
+        </Text>
+        <Text>
+          {register ? 'Create your private money workspace' : 'Welcome back'}
+        </Text>
         <Field
           label="Email"
           value={email}
@@ -58,7 +80,12 @@ export default function AuthGate({ children }) {
           keyboardType="email-address"
           autoCapitalize="none"
         />
-        <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry />
+        <Field
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          secureTextEntry
+        />
         {!!error && <Text style={{ color: '#B34343' }}>{error}</Text>}
         <Button
           title={register ? 'Create account' : 'Sign in'}
@@ -67,12 +94,18 @@ export default function AuthGate({ children }) {
             setBusy(true);
             setError('');
             try {
-              const s = await request('/auth/' + (register ? 'register' : 'login'), {
-                method: 'POST',
-                body: JSON.stringify({ email, password }),
-              });
+              const s = await request(
+                '/auth/' + (register ? 'register' : 'login'),
+                {
+                  method: 'POST',
+                  body: JSON.stringify({ email, password }),
+                },
+              );
               if (Platform.OS !== 'web')
-                await SecureStore.setItemAsync('luma-session', JSON.stringify(s));
+                await SecureStore.setItemAsync(
+                  'luma-session',
+                  JSON.stringify(s),
+                );
               setToken(s.token, s.user.id);
               setSession(s);
             } catch (e) {

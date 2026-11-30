@@ -105,6 +105,38 @@ for (const action of ['register', 'login'])
     });
     res.json({ data: { token, user: { id: user.id, email: user.email, name: user.name } } });
   });
+
+const publicUser = (user) => ({ id: user.id, email: user.email, name: user.name || '' });
+router.get('/profile', requireAuth, async (req, res) => {
+  const user = await User.findById(req.userId);
+  if (!user) throw new AppError('Account not found.', 404);
+  res.json({ data: publicUser(user) });
+});
+router.put('/profile', requireAuth, async (req, res) => {
+  const name = req.body?.name;
+  if (typeof name !== 'string' || !name.trim() || name.trim().length > 80)
+    throw new AppError('Enter a name, up to 80 characters.');
+  const user = await User.findByIdAndUpdate(req.userId, { $set: { name: name.trim() } }, { new: true });
+  if (!user) throw new AppError('Account not found.', 404);
+  res.json({ data: publicUser(user) });
+});
+router.post('/password', requireAuth, async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (typeof currentPassword !== 'string' || currentPassword.length < 8 || currentPassword.length > 128 ||
+      typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128)
+    throw new AppError('Passwords must contain 8–128 characters.');
+  if (currentPassword === newPassword) throw new AppError('Choose a different new password.');
+  const user = await User.findById(req.userId);
+  if (!user || !timingSafeEqual(Buffer.from(user.password, 'hex'), scryptSync(currentPassword, user.salt, 64)))
+    throw new AppError('Current password is incorrect.', 400);
+  const salt = randomBytes(16).toString('hex');
+  const changed = await User.findOneAndUpdate({ _id: user.id, password: user.password }, {
+    $set: { salt, password: scryptSync(newPassword, salt, 64).toString('hex') },
+  });
+  if (!changed) throw new AppError('Your password changed. Please try again.', 409);
+  await Session.deleteMany({ user: user.id, hash: { $ne: hash(req.token) } });
+  res.json({ data: { message: 'Password updated. Other devices have been signed out.' } });
+});
 router.post('/logout', requireAuth, async (req, res) => {
   await Session.deleteOne({ hash: hash(req.token) });
   res.status(204).end();

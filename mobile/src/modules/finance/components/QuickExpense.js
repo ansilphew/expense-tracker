@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, Pressable } from 'react-native';
+import { View, TextInput, Pressable } from 'react-native';
+import Text from '../../../components/Typography';
 import { Plus } from 'lucide-react-native';
 export default function QuickExpense({ mutate, busy, today, onChange }) {
   const [category, setCategory] = useState('food'),
@@ -21,7 +22,7 @@ export default function QuickExpense({ mutate, busy, today, onChange }) {
             style={{
               padding: 12,
               borderRadius: 20,
-              backgroundColor: category === id ? '#E9DCFF' : 'white',
+              backgroundColor: category === id ? '#E3EDD9' : 'white',
             }}
           >
             <Text>{label}</Text>
@@ -36,7 +37,12 @@ export default function QuickExpense({ mutate, busy, today, onChange }) {
         style={{ padding: 14, backgroundColor: 'white', borderRadius: 14 }}
       />
       <View
-        style={{ flexDirection: 'row', backgroundColor: 'white', borderRadius: 16, padding: 6 }}
+        style={{
+          flexDirection: 'row',
+          backgroundColor: 'white',
+          borderRadius: 16,
+          padding: 6,
+        }}
       >
         <TextInput
           accessibilityLabel="Expense amount"

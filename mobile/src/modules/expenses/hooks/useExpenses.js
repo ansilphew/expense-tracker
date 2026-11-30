@@ -3,7 +3,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { expenseApi } from '../expense.api';
 export function useExpenses(month) {
-  const [data, setData] = useState({ expenses: [], categories: [], summary: null });
+  const [data, setData] = useState({
+    expenses: [],
+    categories: [],
+    summary: null,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const sequence = useRef(0);
@@ -18,10 +22,10 @@ export function useExpenses(month) {
         expenseApi.categories(),
         expenseApi.summary(month),
       ]);
-      if (current === sequence.current) {
+      if (current === sequence.current && scope === cacheScope()) {
         setData({ expenses, categories, summary });
         await AsyncStorage.setItem(
-          `${cacheScope()}:expenses:${month}`,
+          `${scope}:expenses:${month}`,
           JSON.stringify({ expenses, categories, summary }),
         );
       }
@@ -32,15 +36,20 @@ export function useExpenses(month) {
     }
   }, [month]);
   useEffect(() => {
+    let live = true;
     setData((previous) => ({ ...previous, expenses: [], summary: null }));
     const current = sequence.current;
     AsyncStorage.getItem(`${cacheScope()}:expenses:${month}`)
       .then((value) => {
-        if (value && current === sequence.current) setData(JSON.parse(value));
+        if (live && value && current === sequence.current)
+          setData(JSON.parse(value));
       })
       .catch(() => {})
-      .finally(reload);
+      .finally(() => {
+        if (live) reload();
+      });
     return () => {
+      live = false;
       sequence.current++;
     };
   }, [reload]);

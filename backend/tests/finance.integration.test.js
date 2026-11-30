@@ -15,7 +15,7 @@ test(
   'income, concurrent bill confirmation and balance reconcile',
   { skip: !process.env.RUN_DB_TESTS },
   async () => {
-    await mongoose.connect('mongodb://127.0.0.1:27017', {
+    await mongoose.connect(process.env.TEST_MONGO_URI || 'mongodb://127.0.0.1:27017', {
       dbName: `luma_test_${Date.now()}`,
       serverSelectionTimeoutMS: 5000,
     });

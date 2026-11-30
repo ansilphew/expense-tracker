@@ -1,209 +1,172 @@
 import React, { useState } from 'react';
 import {
   View,
-  Text,
   ScrollView,
   Pressable,
-  ActivityIndicator,
-  RefreshControl,
   StyleSheet,
+  RefreshControl,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { colors } from '../../../constants/theme';
+import { ChevronLeft, ArrowDownUp } from 'lucide-react-native';
+import Text from '../../../components/Typography';
 import Button from '../../../components/Button';
-import SummaryCard from '../components/SummaryCard';
 import MonthSelector from '../components/MonthSelector';
-import CategoryBreakdown from '../components/CategoryBreakdown';
-import ExpenseItem from '../components/ExpenseItem';
+import useActivity from '../../activity/useActivity';
+import TransactionCard from '../../activity/TransactionCard';
+import IncomeDetails from '../../activity/IncomeDetails';
+import { colors } from '../../../constants/theme';
 export default function ExpenseScreen({
-  mode = 'home',
   month,
   onMonthChange,
-  data,
   onEdit,
   bottomPadding,
+  revision,
+  onBack,
 }) {
-  const [filter, setFilter] = useState('all');
-  const { expenses, summary, categories, loading, error, reload } = data;
-  const visibleExpenses = expenses.filter((item) => filter === 'all' || item.category === filter);
+  const [filter, setFilter] = useState('all'),
+    [income, setIncome] = useState(null);
+  const { data, loading, error, reload, loadMore } = useActivity({
+    month,
+    type: filter,
+    revision,
+  });
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.safe}>
-      <View style={styles.container}>
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: bottomPadding }]}
-          refreshControl={
-            <RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.primary} />
-          }
-        >
-          <View style={styles.header}>
-            <View style={styles.brand}>
-              <View style={styles.logo}>
-                <Ionicons name="wallet-outline" size={23} color="white" />
-              </View>
-              <Text style={styles.brandText}>
-                Luma<Text style={{ color: '#74A78B' }}>.</Text>
+    <SafeAreaView edges={['top', 'left', 'right']} style={s.safe}>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={[s.content, { paddingBottom: bottomPadding }]}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={reload}
+            tintColor={colors.primary}
+          />
+        }
+      >
+        <View style={s.header}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Back to Home"
+            onPress={onBack}
+            style={s.back}
+          >
+            <ChevronLeft size={23} color={colors.primary} />
+          </Pressable>
+          <Text style={s.heading}>My transactions</Text>
+          <View style={{ width: 44 }} />
+        </View>
+        <MonthSelector month={month} onChange={onMonthChange} />
+        <View style={s.filters}>
+          {[
+            ['all', 'All'],
+            ['income', 'Income'],
+            ['expense', 'Expenses'],
+          ].map(([id, label]) => (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: filter === id }}
+              onPress={() => setFilter(id)}
+              style={[s.chip, filter === id && s.selected]}
+            >
+              <Text style={[s.filterText, filter === id && { color: 'white' }]}>
+                {label}
               </Text>
-            </View>
-            <View style={styles.personal}>
-              <Ionicons name="person-outline" size={15} color={colors.primary} />
-              <Text style={styles.personalText}>Personal</Text>
-            </View>
+            </Pressable>
+          ))}
+        </View>
+        {!!error && (
+          <View style={{ gap: 12 }}>
+            <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+              {error}
+            </Text>
+            <Button title="Try again" secondary onPress={reload} />
           </View>
-          <Text style={styles.eyebrow}>
-            {mode === 'report'
-              ? 'UNDERSTAND YOUR SPENDING'
-              : mode === 'history'
-                ? 'EVERY EXPENSE, IN ONE PLACE'
-                : 'YOUR MONEY, AT A GLANCE'}
-          </Text>
-          <Text style={styles.title}>
-            {mode === 'report'
-              ? 'Spending report'
-              : mode === 'history'
-                ? 'Your history'
-                : 'Small spends.\nClearer picture.'}
-          </Text>
-          <Text style={styles.subtitle}>Make room for what matters.</Text>
-          <MonthSelector month={month} onChange={onMonthChange} />
-          {error ? (
-            <View style={styles.state}>
-              <Ionicons name="cloud-offline-outline" size={32} color={colors.muted} />
-              <Text style={styles.stateTitle}>Couldn’t load your expenses</Text>
-              <Text style={styles.stateText}>{error}</Text>
-              <Button title="Try again" onPress={reload} />
-            </View>
-          ) : loading && !summary ? (
-            <ActivityIndicator size="large" color={colors.primary} style={{ padding: 60 }} />
-          ) : (
-            <>
-              {mode !== 'history' && <SummaryCard summary={summary} />}
-              {mode !== 'history' && <CategoryBreakdown summary={summary} />}
-              {mode === 'report' && !summary?.count && (
-                <View style={styles.state}>
-                  <Text style={styles.stateTitle}>No spending to report</Text>
-                  <Text style={styles.stateText}>Add an expense or choose a different month.</Text>
-                </View>
-              )}
-              {mode !== 'report' && (
-                <>
-                  <View style={styles.section}>
-                    <Text style={styles.sectionTitle}>Transactions</Text>
-                    <Text style={styles.count}>{visibleExpenses.length} shown</Text>
-                  </View>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.filters}
-                  >
-                    {[{ id: 'all', name: 'All expenses' }, ...categories].map((item) => (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: filter === item.id }}
-                        key={item.id}
-                        onPress={() => setFilter(item.id)}
-                        style={[styles.filter, filter === item.id && styles.activeFilter]}
-                      >
-                        <Text style={[styles.filterText, filter === item.id && { color: 'white' }]}>
-                          {item.name}
-                        </Text>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                  {visibleExpenses.length ? (
-                    visibleExpenses.map((expense) => (
-                      <ExpenseItem
-                        key={expense._id}
-                        expense={expense}
-                        category={categories.find((item) => item.id === expense.category)}
-                        onPress={() => onEdit(expense)}
-                      />
-                    ))
-                  ) : (
-                    <View style={styles.state}>
-                      <Ionicons name="leaf-outline" size={34} color={colors.primary} />
-                      <Text style={styles.stateTitle}>A fresh start</Text>
-                      <Text style={styles.stateText}>
-                        {filter === 'all'
-                          ? 'No expenses this month. Add your first one below.'
-                          : 'No expenses in this category.'}
-                      </Text>
-                    </View>
-                  )}
-                  {expenses.length === 1000 && (
-                    <Text style={styles.stateText}>
-                      Showing the latest 1,000 transactions. Monthly totals include all expenses.
-                    </Text>
-                  )}
-                </>
-              )}
-            </>
-          )}
-          <Text style={styles.footer}>A little awareness goes a long way.</Text>
-        </ScrollView>
-      </View>
+        )}
+        {loading && !data && (
+          <ActivityIndicator color={colors.primary} style={{ padding: 30 }} />
+        )}
+        {data?.items.map((item) => (
+          <TransactionCard
+            key={`${item.type}-${item._id}`}
+            item={item}
+            onPress={() =>
+              item.type === 'expense' ? onEdit(item) : setIncome(item)
+            }
+          />
+        ))}
+        {data && !data.items.length && !error && (
+          <View style={s.empty}>
+            <ArrowDownUp size={30} color={colors.primary} />
+            <Text style={{ fontSize: 18, fontWeight: '600' }}>
+              No transactions yet
+            </Text>
+            <Text style={s.muted}>
+              Your{' '}
+              {filter === 'all'
+                ? 'income and expenses'
+                : filter === 'income'
+                  ? 'income'
+                  : 'expenses'}{' '}
+              for this month will appear here.
+            </Text>
+          </View>
+        )}
+        {data?.hasMore && (
+          <Button
+            title="Load more transactions"
+            secondary
+            loading={loading}
+            onPress={loadMore}
+          />
+        )}
+      </ScrollView>
+      {income && (
+        <IncomeDetails item={income} onClose={() => setIncome(null)} />
+      )}
     </SafeAreaView>
   );
 }
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  container: { flex: 1, width: '100%', maxWidth: 600, alignSelf: 'center' },
-  content: { padding: 24, paddingBottom: 10 },
+  content: {
+    padding: 22,
+    gap: 14,
+    maxWidth: 560,
+    width: '100%',
+    alignSelf: 'center',
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 36,
+    marginTop: 4,
+    marginBottom: 10,
   },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  logo: {
-    width: 38,
-    height: 38,
-    borderRadius: 13,
-    backgroundColor: colors.primary,
+  back: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'white',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  brandText: { color: colors.ink, fontSize: 29, fontWeight: '800', letterSpacing: -1 },
-  personal: {
-    flexDirection: 'row',
-    gap: 6,
-    backgroundColor: colors.pale,
-    borderRadius: 20,
-    padding: 10,
+  heading: { fontSize: 22, fontWeight: '600', letterSpacing: -0.5 },
+  filters: { flexDirection: 'row', gap: 10, marginTop: 6, marginBottom: 10 },
+  chip: {
+    paddingVertical: 13,
+    paddingHorizontal: 22,
+    borderRadius: 24,
+    backgroundColor: 'white',
   },
-  personalText: { color: colors.primary, fontSize: 11, fontWeight: '600' },
-  eyebrow: {
+  selected: { backgroundColor: colors.primary },
+  filterText: { fontSize: 14, fontWeight: '600' },
+  empty: { alignItems: 'center', padding: 30, gap: 14 },
+  muted: {
+    fontSize: 13,
     color: colors.muted,
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1.6,
-    marginBottom: 12,
+    lineHeight: 20,
+    textAlign: 'center',
   },
-  title: { fontSize: 34, lineHeight: 41, color: colors.ink, fontWeight: '700', letterSpacing: -1 },
-  subtitle: { color: colors.muted, fontSize: 14, marginTop: 12 },
-  section: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 30,
-    marginBottom: 16,
-  },
-  sectionTitle: { fontSize: 20, fontWeight: '700', color: colors.ink },
-  count: { fontSize: 12, color: colors.muted },
-  filters: { gap: 8, paddingBottom: 10 },
-  filter: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  activeFilter: { backgroundColor: colors.ink, borderColor: colors.ink },
-  filterText: { color: colors.muted, fontSize: 12, fontWeight: '600' },
-  state: { padding: 30, alignItems: 'center', gap: 14 },
-  stateTitle: { color: colors.ink, fontSize: 17, fontWeight: '600' },
-  stateText: { color: colors.muted, fontSize: 13, lineHeight: 21, textAlign: 'center' },
-  footer: { textAlign: 'center', color: colors.muted, fontSize: 11, marginVertical: 26 },
 });

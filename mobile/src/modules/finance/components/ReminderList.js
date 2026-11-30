@@ -1,46 +1,156 @@
 import React from 'react';
-import { View, Text } from 'react-native';
+import { View, StyleSheet } from 'react-native';
+import Text from '../../../components/Typography';
+import {
+  House,
+  CreditCard,
+  BriefcaseBusiness,
+  CalendarDays,
+  Check,
+} from 'lucide-react-native';
 import Button from '../../../components/Button';
 import { money } from '../../../utils/format';
-export default function ReminderList({ items, today, month, mutate, busy, onChange }) {
+import { colors } from '../../../constants/theme';
+export default function ReminderList({
+  items,
+  today,
+  month,
+  mutate,
+  busy,
+  onChange,
+}) {
+  const sorted = items
+    .filter((item) => item.kind !== 'salary')
+    .sort(
+      (a, b) => Number(a.paid) - Number(b.paid) || a.due.localeCompare(b.due),
+    );
   return (
-    <View style={{ gap: 12 }}>
-      <Text style={{ fontSize: 20, fontWeight: '700' }}>Bills & payday</Text>
-      {!items.length && (
-        <Text style={{ color: '#817A8D' }}>
-          Set up your salary, recurring bills or an EMI below.
+    <View style={{ gap: 16, marginTop: 8 }}>
+      <View style={s.heading}>
+        <Text style={s.title}>Upcoming expenses</Text>
+        <Text style={s.count}>
+          {items.filter((i) => !i.paid).length} pending
         </Text>
-      )}
-      {items.map((item) => (
-        <View
-          key={item._id}
-          style={{ backgroundColor: 'white', borderRadius: 20, padding: 18, gap: 10 }}
-        >
-          <Text style={{ fontWeight: '700' }}>
-            {item.title} · {money(item.amount)}
+      </View>
+      {!items.length && (
+        <View style={s.empty}>
+          <CalendarDays size={26} color={colors.primary} />
+          <Text style={s.name}>All clear for now</Text>
+          <Text style={[s.meta, { textAlign: 'center' }]}>
+            Add your rent, EMI or monthly bills in Add rent, bill or EMI below.
           </Text>
-          <Text style={{ color: '#817A8D' }}>
-            Due {item.due}
-            {item.kind === 'emi' ? ` · ${item.duration} instalments` : ''}
-          </Text>
-          {item.paid ? (
-            <Text style={{ color: '#278A68' }}>
-              {item.kind === 'salary' ? 'Credited ✓' : 'Paid ✓'}
-            </Text>
-          ) : item.due > today ? (
-            <Text style={{ color: '#9B72EF' }}>Upcoming</Text>
-          ) : (
-            <Button
-              title={item.kind === 'salary' ? 'Salary credited? Yes' : 'Mark paid'}
-              disabled={busy}
-              onPress={async () => {
-                if (await mutate(`/finance/schedules/${item._id}/confirm`, { month, today }))
-                  onChange();
-              }}
-            />
-          )}
         </View>
-      ))}
+      )}
+      <View>
+        {sorted.map((item) => {
+          const Icon =
+            item.kind === 'salary'
+              ? BriefcaseBusiness
+              : item.kind === 'emi'
+                ? CreditCard
+                : House;
+          return (
+            <View key={item._id} style={s.row}>
+              <View style={s.icon}>
+                <Icon size={21} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1, gap: 5 }}>
+                <Text style={s.name}>{item.title}</Text>
+                <Text style={s.meta}>
+                  {item.kind === 'emi'
+                    ? 'EMI · '
+                    : item.kind === 'salary'
+                      ? 'Income · '
+                      : ''}
+                  Due{' '}
+                  {new Date(item.due + 'T12:00:00').toLocaleDateString(
+                    'en-IN',
+                    { day: 'numeric', month: 'short' },
+                  )}
+                </Text>
+                {!item.paid && item.due <= today && (
+                  <Button
+                    title={
+                      item.kind === 'salary' ? 'Confirm received' : 'Mark paid'
+                    }
+                    disabled={busy}
+                    secondary
+                    onPress={async () => {
+                      if (
+                        await mutate(`/finance/schedules/${item._id}/confirm`, {
+                          month,
+                          today,
+                        })
+                      )
+                        onChange();
+                    }}
+                  />
+                )}
+              </View>
+              <View style={{ alignItems: 'flex-end', gap: 6 }}>
+                <Text style={s.amount}>{money(item.amount)}</Text>
+                <Text
+                  style={[
+                    s.meta,
+                    {
+                      color: item.paid
+                        ? colors.primary
+                        : item.due < today
+                          ? '#A3633D'
+                          : colors.muted,
+                    },
+                  ]}
+                >
+                  {item.paid
+                    ? item.kind === 'salary'
+                      ? 'Received ✓'
+                      : 'Paid ✓'
+                    : item.due < today
+                      ? 'Overdue'
+                      : item.due === today
+                        ? 'Due today'
+                        : 'Upcoming'}
+                </Text>
+              </View>
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 }
+const s = StyleSheet.create({
+  heading: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  title: { fontSize: 19, fontWeight: '600', color: colors.ink },
+  count: { fontSize: 11, color: colors.muted },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 17,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+  },
+  icon: {
+    width: 44,
+    height: 44,
+    borderRadius: 15,
+    backgroundColor: colors.pale,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  name: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  meta: { fontSize: 11, color: colors.muted, lineHeight: 17 },
+  amount: { fontSize: 15, fontWeight: '600', color: colors.ink },
+  empty: {
+    backgroundColor: '#EFF2E9',
+    padding: 24,
+    borderRadius: 20,
+    alignItems: 'center',
+    gap: 10,
+  },
+});

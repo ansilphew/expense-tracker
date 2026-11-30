@@ -1,5 +1,7 @@
+import DatePicker from '../../../components/DatePicker';
 import React from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Pressable, StyleSheet } from 'react-native';
+import Text from '../../../components/Typography';
 import { Ionicons } from '@expo/vector-icons';
 import { monthLabel, shiftMonth } from '../../../utils/format';
 import { colors } from '../../../constants/theme';
@@ -8,7 +10,9 @@ export default function MonthSelector({ month, onChange }) {
     <View style={styles.row}>
       {[-1, 1].map((direction, index) => (
         <React.Fragment key={direction}>
-          {index === 1 && <Text style={styles.label}>{monthLabel(month)}</Text>}
+          {index === 1 && (
+            <DatePicker label="" value={month} monthOnly onChange={onChange} />
+          )}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={direction < 0 ? 'Previous month' : 'Next month'}
@@ -31,7 +35,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginVertical: 22,
+    marginVertical: 2,
   },
   label: { color: colors.ink, fontSize: 15, fontWeight: '600' },
   arrow: {

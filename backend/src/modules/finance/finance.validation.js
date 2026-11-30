@@ -33,3 +33,10 @@ export function dueDate(schedule, month) {
   if (offset < 0 || (schedule.duration && offset >= schedule.duration)) return null;
   return `${month}-${String(Math.min(schedule.day, new Date(year, m, 0).getDate())).padStart(2, '0')}`;
 }
+
+export function salaryPayment(gross, value = 0) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 ||
+      value > gross || Math.abs(value * 100 - cents(value)) > 0.00001)
+    throw new AppError('Deduction must be between zero and the salary amount, with up to two decimals.');
+  return { grossAmount: gross, deduction: value, amount: (cents(gross) - cents(value)) / 100 };
+}

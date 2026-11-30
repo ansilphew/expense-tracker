@@ -1,10 +1,10 @@
 export const colors = {
-  background: '#F7F8FA',
-  surface: '#FFFFFF',
-  ink: '#192E2B',
-  muted: '#7D8987',
-  primary: '#9670E4',
-  pale: '#EEE5FC',
-  border: '#E6EBE8',
-  danger: '#BC4848',
+  background: "#F8F8F2",
+  surface: "#FFFFFF",
+  ink: "#192F28",
+  muted: "#7B857D",
+  primary: "#174D3C",
+  pale: "#EAF0E3",
+  border: "#E8EBE2",
+  danger: "#BC4848",
 };

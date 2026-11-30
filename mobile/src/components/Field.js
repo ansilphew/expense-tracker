@@ -1,6 +1,7 @@
-import React from 'react';
-import { View, Text, TextInput, StyleSheet } from 'react-native';
-import { colors } from '../constants/theme';
+import React from "react";
+import { View, TextInput, StyleSheet } from "react-native";
+import Text from "./Typography";
+import { colors } from "../constants/theme";
 export default function Field({ label, ...props }) {
   return (
     <View style={styles.wrap}>
@@ -16,7 +17,7 @@ export default function Field({ label, ...props }) {
 }
 const styles = StyleSheet.create({
   wrap: { gap: 8 },
-  label: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  label: { color: colors.ink, fontSize: 13, fontWeight: "600" },
   input: {
     backgroundColor: colors.background,
     borderWidth: 1,
@@ -25,5 +26,6 @@ const styles = StyleSheet.create({
     padding: 14,
     color: colors.ink,
     fontSize: 16,
+    fontFamily: "InterTight_400Regular",
   },
 });

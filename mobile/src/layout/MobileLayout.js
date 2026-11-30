@@ -1,10 +1,18 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Platform,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MobileNavbar from './components/MobileNavbar';
 import useReducedMotion from './hooks/useReducedMotion';
 import { NAV_ITEMS, TRANSITION_DURATION, dockHeight } from './navigation';
 import FinanceScreen from '../modules/finance/FinanceScreen';
+import CalendarScreen from '../modules/calendar/CalendarScreen';
 import ExpenseScreen from '../modules/expenses/screens/ExpenseScreen';
 import ExpenseForm from '../modules/expenses/components/ExpenseForm';
 import SettingsScreen from '../modules/settings/screens/SettingsScreen';
@@ -24,7 +32,8 @@ export default function MobileLayout() {
   const direction = useRef(1);
   const insets = useSafeAreaInsets();
   const width = Math.min(useWindowDimensions().width - 24, 500);
-  const bottom = (Platform.OS === 'ios' ? Math.min(insets.bottom, 8) : insets.bottom) + 3;
+  const bottom =
+    (Platform.OS === 'ios' ? Math.min(insets.bottom, 8) : insets.bottom) + 3;
   const bottomPadding = bottom + dockHeight(width) + width * 0.064 + 24;
 
   useLayoutEffect(() => {
@@ -64,7 +73,10 @@ export default function MobileLayout() {
         style={[
           styles.screen,
           {
-            opacity: progress.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }),
+            opacity: progress.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.35, 1],
+            }),
             transform: [
               {
                 translateX: progress.interpolate({
@@ -77,9 +89,22 @@ export default function MobileLayout() {
         ]}
       >
         {activeTab === 'settings' ? (
-          <SettingsScreen bottomPadding={bottomPadding} reduceMotion={reduceMotion} />
+          <SettingsScreen
+            bottomPadding={bottomPadding}
+            reduceMotion={reduceMotion}
+          />
+        ) : activeTab === 'calendar' ? (
+          <CalendarScreen
+            revision={revision}
+            bottomPadding={bottomPadding}
+            onEdit={setForm}
+            addDisabled={!data.categories.length}
+            onAddExpense={(date) => setForm({ date })}
+          />
         ) : activeTab === 'home' || activeTab === 'report' ? (
           <FinanceScreen
+            onAddExpense={() => selectTab('add')}
+            addDisabled={!data.categories.length}
             mode={activeTab}
             month={month}
             onMonthChange={setMonth}
@@ -93,6 +118,10 @@ export default function MobileLayout() {
         ) : (
           <ExpenseScreen
             key={activeTab}
+            revision={revision}
+            onBack={() => selectTab('home')}
+            onAddExpense={() => selectTab('add')}
+            addDisabled={!data.categories.length}
             mode={activeTab}
             month={month}
             onMonthChange={setMonth}
@@ -103,7 +132,7 @@ export default function MobileLayout() {
         )}
       </Animated.View>
       <MobileNavbar
-        activeTab={form && !form._id ? 'add' : activeTab}
+        activeTab={activeTab}
         onSelect={selectTab}
         width={width}
         bottom={bottom}
@@ -113,6 +142,7 @@ export default function MobileLayout() {
       {form && (
         <ExpenseForm
           expense={form._id ? form : null}
+          initialDate={form.date}
           categories={data.categories}
           onClose={() => setForm(null)}
           onSaved={() => {

@@ -1,5 +1,7 @@
+import { getActivity } from './activity.service.js';
 import { Router } from 'express';
 import mongoose from 'mongoose';
+import { CATEGORIES } from '../categories/category.constants.js';
 import Expense from '../expenses/expense.model.js';
 import { validateMonth } from '../expenses/expense.validation.js';
 import { AppError } from '../../utils/AppError.js';
@@ -8,7 +10,7 @@ const router = Router();
 router.param('id', (req, res, next, id) =>
   next(mongoose.isValidObjectId(id) ? undefined : new AppError('Invalid record ID.')),
 );
-import { cents, amount, title, date, dueDate } from './finance.validation.js';
+import { cents, amount, title, date, dueDate, salaryPayment } from './finance.validation.js';
 export { dueDate } from './finance.validation.js';
 router.post('/credits', async (req, res) => {
   await Credit.init();
@@ -63,9 +65,10 @@ router.post('/schedules/:id/confirm', async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) throw new AppError('Invalid schedule.');
   const s = await Schedule.findById(req.params.id);
   if (!s) throw new AppError('Schedule not found.', 404);
-  const month = validateMonth(req.body.month),
+  const body = req.body || {};
+  const month = validateMonth(body.month),
     due = dueDate(s, month),
-    today = date(req.body.today);
+    today = date(body.today);
   if (!due || due > today) throw new AppError('This payment is not due yet.');
   const key = `schedule-${s.id}-${month}`;
   const Model = s.kind === 'salary' ? Credit : Expense;
@@ -73,7 +76,7 @@ router.post('/schedules/:id/confirm', async (req, res) => {
   const filter = s.kind === 'salary' ? { key } : { paymentKey: key };
   const data =
     s.kind === 'salary'
-      ? { title: s.title, amount: s.amount, date: today, key }
+      ? { title: s.title, ...salaryPayment(s.amount, body.deduction), date: today, key }
       : {
           title: s.title,
           amount: s.amount,
@@ -94,6 +97,9 @@ router.post('/schedules/:id/confirm', async (req, res) => {
     if (e.code !== 11000) throw e;
     res.json({ data: await Model.findOne(filter) });
   }
+});
+router.get('/transactions', async (req, res) => {
+  res.json({ data: await getActivity(req.query) });
 });
 router.get('/', async (req, res) => {
   const month = validateMonth(req.query.month);
@@ -117,24 +123,23 @@ router.get('/', async (req, res) => {
   const sum = (items) => items.reduce((n, e) => n + cents(e.amount), 0) / 100;
   res.json({
     data: {
-      balance: sum(credits) - sum(expenses),
+      balance: (cents(sum(credits)) - cents(sum(expenses))) / 100,
       income: sum(monthlyCredits),
       spent: sum(monthlyExpenses),
       credits: monthlyCredits,
       reminders,
+      incomeReminders: reminders.filter((s) => s.kind === 'salary'),
+      expenseReminders: reminders.filter((s) => s.kind !== 'salary'),
+      expectedIncome: sum(reminders.filter((s) => s.kind === 'salary' && !s.paid)),
       schedules,
-      paid: sum(
-        expenses.filter(
-          (e) => e.paymentKey?.startsWith('schedule-') && e.paymentKey.endsWith(month),
-        ),
-      ),
+      paid: sum(monthlyExpenses),
       remaining: sum(reminders.filter((s) => s.kind !== 'salary' && !s.paid)),
       categories: Object.entries(
         monthlyExpenses.reduce(
           (a, e) => ({ ...a, [e.category]: (a[e.category] || 0) + cents(e.amount) }),
           {},
         ),
-      ).map(([name, total]) => ({ name, total: total / 100 })),
+      ).map(([name, total]) => ({ id: name, name: CATEGORIES.find((c) => c.id === name)?.name || name, total: total / 100 })),
     },
   });
 });
@@ -165,7 +170,7 @@ router.put('/schedules/:id', async (req, res) => {
   res.json({ data: s });
 });
 router.post('/schedules/:id/cancel', async (req, res) => {
-  const month = validateMonth(req.body.month);
+  const month = validateMonth(req.body?.month);
   const s = await Schedule.findByIdAndUpdate(
     req.params.id,
     { $set: { cancelledFrom: month } },

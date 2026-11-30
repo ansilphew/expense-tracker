@@ -12,6 +12,8 @@ const scheduleSchema = new mongoose.Schema({
 scheduleSchema.plugin(owned);
 export const Schedule = mongoose.model('Schedule', scheduleSchema);
 const creditSchema = new mongoose.Schema({
+  grossAmount: Number,
+  deduction: Number,
   title: String,
   amount: Number,
   date: String,
