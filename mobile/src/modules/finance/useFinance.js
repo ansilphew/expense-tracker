@@ -3,42 +3,59 @@ import { cacheScope, request } from '../../api/client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const memoryCache = new Map();
+
 export default function useFinance(month, revision) {
-  const [data, setData] = useState(null),
+  const cacheKey = `${cacheScope()}:finance:${month}`;
+  const [data, setData] = useState(() => memoryCache.get(cacheKey) || null),
     [error, setError] = useState(''),
-    [busy, setBusy] = useState(false),
-    [refreshing, setRefreshing] = useState(false);
+    [busy, setBusy] = useState(false);
   const seq = useRef(0),
     lock = useRef(false);
   const reload = useCallback(async () => {
     const scope = cacheScope(),
+      key = `${scope}:finance:${month}`,
       id = ++seq.current;
-    setRefreshing(true);
     try {
       const fresh = await request(`/finance?month=${month}`);
       if (id === seq.current && scope === cacheScope()) {
+        memoryCache.set(key, fresh);
         setData(fresh);
         setError('');
-        await AsyncStorage.setItem(
-          `${scope}:finance:${month}`,
-          JSON.stringify(fresh),
-        ).catch(() => {});
+        await AsyncStorage.setItem(key, JSON.stringify(fresh)).catch(() => {});
         refreshReminders().catch(() => {});
       }
     } catch (e) {
       if (id === seq.current) setError(e.message);
-    } finally {
-      if (id === seq.current) setRefreshing(false);
     }
   }, [month]);
   useEffect(() => {
     let live = true;
     const id = ++seq.current;
-    setData(null);
+    const key = `${cacheScope()}:finance:${month}`;
+    const cached = memoryCache.get(key);
+    if (cached) {
+      setData(cached);
+      setError('');
+      reload();
+      return () => {
+        live = false;
+        seq.current++;
+      };
+    }
     setError('');
-    AsyncStorage.getItem(`${cacheScope()}:finance:${month}`)
+    AsyncStorage.getItem(key)
       .then((v) => {
-        if (live && id === seq.current && v) setData(JSON.parse(v));
+        if (live && id === seq.current) {
+          if (v) {
+            const parsed = JSON.parse(v);
+            memoryCache.set(key, parsed);
+            setData(parsed);
+          } else {
+            setData(null);
+          }
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -75,5 +92,5 @@ export default function useFinance(month, revision) {
       setBusy(false);
     }
   }
-  return { data, error, busy, refreshing, mutate, reload };
+  return { data, error, busy, mutate, reload };
 }

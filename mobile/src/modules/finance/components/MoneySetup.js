@@ -11,6 +11,8 @@ export default function MoneySetup({
   today,
   onChange,
   section = 'income',
+  inModal = false,
+  onDone,
 }) {
   const [kind, setKind] = useState(section === 'income' ? 'salary' : 'bill'),
     [title, setTitle] = useState(''),
@@ -68,6 +70,7 @@ export default function MoneySetup({
         setTitle('');
         key.current = null;
         onChange();
+        onDone?.();
       }
     } finally {
       lock.current = false;
@@ -75,14 +78,26 @@ export default function MoneySetup({
   }
   return (
     <View
-      style={{
-        padding: 18,
-        borderRadius: 20,
-        backgroundColor: 'white',
-        gap: 16,
-      }}
+      style={
+        inModal
+          ? { gap: 16 }
+          : {
+              padding: 18,
+              borderRadius: 20,
+              backgroundColor: 'white',
+              gap: 16,
+            }
+      }
     >
-      <View style={{ flexDirection: 'row', gap: 8 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          gap: 6,
+          backgroundColor: colors.surface,
+          padding: 4,
+          borderRadius: 16,
+        }}
+      >
         {(section === 'income'
           ? [
               ['salary', 'Salary'],
@@ -103,12 +118,22 @@ export default function MoneySetup({
               key.current = null;
             }}
             style={{
-              padding: 12,
+              flex: 1,
+              alignItems: 'center',
+              paddingVertical: 11,
               borderRadius: 12,
-              backgroundColor: kind === id ? colors.pale : colors.background,
+              backgroundColor: kind === id ? colors.primary : 'transparent',
             }}
           >
-            <Text>{label}</Text>
+            <Text
+              style={{
+                fontSize: 14,
+                fontWeight: '600',
+                color: kind === id ? 'white' : colors.ink,
+              }}
+            >
+              {label}
+            </Text>
           </Pressable>
         ))}
       </View>

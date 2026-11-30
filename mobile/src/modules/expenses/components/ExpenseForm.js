@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Modal,
   KeyboardAvoidingView,
   Platform,
@@ -80,39 +82,87 @@ export default function ExpenseForm({
       setBusy(false);
     }
   }
+  const anim = useRef(new Animated.Value(0)).current;
+  const closing = useRef(false);
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: 1,
+      duration: 260,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    }).start();
+  }, [anim]);
+
+  const handleClose = () => {
+    if (busy || closing.current) return;
+    closing.current = true;
+    Animated.timing(anim, {
+      toValue: 0,
+      duration: 190,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
+      closing.current = false;
+      onClose();
+    });
+  };
+
   return (
     <Modal
       visible
       transparent
-      animationType="slide"
-      onRequestClose={() => !busy && onClose()}
+      animationType="none"
+      onRequestClose={handleClose}
     >
       <View style={styles.overlay}>
-        <SafeAreaView edges={['bottom']} style={styles.safe}>
-          <KeyboardAvoidingView
-            style={{ flex: 1 }}
-            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-          >
-            <ScrollView
-              keyboardShouldPersistTaps="handled"
-              contentContainerStyle={styles.content}
+        <Animated.View style={[styles.backdrop, { opacity: anim }]}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
+        </Animated.View>
+        <Animated.View
+          style={[
+            styles.safeWrap,
+            {
+              opacity: anim.interpolate({
+                inputRange: [0, 0.4, 1],
+                outputRange: [0, 1, 1],
+              }),
+              transform: [
+                {
+                  translateY: anim.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [340, 0],
+                  }),
+                },
+              ],
+            },
+          ]}
+        >
+          <SafeAreaView edges={['bottom']} style={styles.safe}>
+            <KeyboardAvoidingView
+              style={{ flex: 1 }}
+              behavior={Platform.OS === 'ios' ? 'padding' : undefined}
             >
-              <View style={styles.handle} />
-              <View style={styles.header}>
-                <View>
-                  <Text style={styles.heading}>
-                    {expense ? 'Edit expense' : 'Add an expense'}
-                  </Text>
-                  <Text style={styles.subtitle}>
-                    A little tracking. A lot more clarity.
-                  </Text>
-                </View>
-                <Pressable
-                  accessibilityLabel="Close form"
-                  accessibilityRole="button"
-                  disabled={busy}
-                  onPress={onClose}
-                  style={{ padding: 10 }}
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={styles.content}
+              >
+                <View style={styles.handle} />
+                <View style={styles.header}>
+                  <View>
+                    <Text style={styles.heading}>
+                      {expense ? 'Edit expense' : 'Add an expense'}
+                    </Text>
+                    <Text style={styles.subtitle}>
+                      A little tracking. A lot more clarity.
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityLabel="Close form"
+                    accessibilityRole="button"
+                    disabled={busy}
+                    onPress={handleClose}
+                    style={{ padding: 10 }}
                 >
                   <Ionicons name="close" size={24} color={colors.ink} />
                 </Pressable>
@@ -240,9 +290,10 @@ export default function ExpenseForm({
                     <Text style={styles.error}>Delete expense</Text>
                   </Pressable>
                 ))}
-            </ScrollView>
-          </KeyboardAvoidingView>
-        </SafeAreaView>
+              </ScrollView>
+            </KeyboardAvoidingView>
+          </SafeAreaView>
+        </Animated.View>
       </View>
     </Modal>
   );
@@ -250,15 +301,22 @@ export default function ExpenseForm({
 const styles = StyleSheet.create({
   overlay: {
     flex: 1,
-    backgroundColor: '#11271F66',
     justifyContent: 'flex-end',
   },
-  safe: {
+  backdrop: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: '#11271F66',
+  },
+  safeWrap: {
     height: '90%',
     maxHeight: 850,
     width: '100%',
     maxWidth: 600,
     alignSelf: 'center',
+  },
+  safe: {
+    flex: 1,
+    width: '100%',
     backgroundColor: colors.background,
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,

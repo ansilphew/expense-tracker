@@ -25,5 +25,5 @@ export const NAV_ITEMS = [
     activeIcon: 'person',
   },
 ];
-export const TRANSITION_DURATION = 290;
+export const TRANSITION_DURATION = 240;
 export const dockHeight = (width) => width * 0.18;

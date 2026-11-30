@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../../../components/Typography';
 import {
@@ -6,9 +6,9 @@ import {
   CreditCard,
   BriefcaseBusiness,
   CalendarDays,
-  Check,
 } from 'lucide-react-native';
 import Button from '../../../components/Button';
+import { SalaryConfirmation } from './IncomeSection';
 import { money } from '../../../utils/format';
 import { colors } from '../../../constants/theme';
 export default function ReminderList({
@@ -19,15 +19,16 @@ export default function ReminderList({
   busy,
   onChange,
 }) {
+  const [salaryItem, setSalaryItem] = useState(null);
   const sorted = items
-    .filter((item) => item.kind !== 'salary')
+    .slice()
     .sort(
       (a, b) => Number(a.paid) - Number(b.paid) || a.due.localeCompare(b.due),
     );
   return (
-    <View style={{ gap: 16, marginTop: 8 }}>
+    <View style={{ gap: 16, marginTop: 4 }}>
       <View style={s.heading}>
-        <Text style={s.title}>Upcoming expenses</Text>
+        <Text style={s.title}>Upcoming</Text>
         <Text style={s.count}>
           {items.filter((i) => !i.paid).length} pending
         </Text>
@@ -37,18 +38,18 @@ export default function ReminderList({
           <CalendarDays size={26} color={colors.primary} />
           <Text style={s.name}>All clear for now</Text>
           <Text style={[s.meta, { textAlign: 'center' }]}>
-            Add your rent, EMI or monthly bills in Add rent, bill or EMI below.
+            Add your salary, rent, EMI or monthly bills below.
           </Text>
         </View>
       )}
       <View>
         {sorted.map((item) => {
-          const Icon =
-            item.kind === 'salary'
-              ? BriefcaseBusiness
-              : item.kind === 'emi'
-                ? CreditCard
-                : House;
+          const isSalary = item.kind === 'salary';
+          const Icon = isSalary
+            ? BriefcaseBusiness
+            : item.kind === 'emi'
+              ? CreditCard
+              : House;
           return (
             <View key={item._id} style={s.row}>
               <View style={s.icon}>
@@ -59,10 +60,10 @@ export default function ReminderList({
                 <Text style={s.meta}>
                   {item.kind === 'emi'
                     ? 'EMI · '
-                    : item.kind === 'salary'
+                    : isSalary
                       ? 'Income · '
-                      : ''}
-                  Due{' '}
+                      : 'Bill · '}
+                  {isSalary && !item.paid ? 'Expected ' : 'Due '}
                   {new Date(item.due + 'T12:00:00').toLocaleDateString(
                     'en-IN',
                     { day: 'numeric', month: 'short' },
@@ -70,12 +71,14 @@ export default function ReminderList({
                 </Text>
                 {!item.paid && item.due <= today && (
                   <Button
-                    title={
-                      item.kind === 'salary' ? 'Confirm received' : 'Mark paid'
-                    }
+                    title={isSalary ? 'Review & save' : 'Mark paid'}
                     disabled={busy}
                     secondary
                     onPress={async () => {
+                      if (isSalary) {
+                        setSalaryItem(item);
+                        return;
+                      }
                       if (
                         await mutate(`/finance/schedules/${item._id}/confirm`, {
                           month,
@@ -88,7 +91,10 @@ export default function ReminderList({
                 )}
               </View>
               <View style={{ alignItems: 'flex-end', gap: 6 }}>
-                <Text style={s.amount}>{money(item.amount)}</Text>
+                <Text style={[s.amount, isSalary && { color: colors.primary }]}>
+                  {isSalary ? '+' : ''}
+                  {money(item.amount)}
+                </Text>
                 <Text
                   style={[
                     s.meta,
@@ -102,7 +108,7 @@ export default function ReminderList({
                   ]}
                 >
                   {item.paid
-                    ? item.kind === 'salary'
+                    ? isSalary
                       ? 'Received ✓'
                       : 'Paid ✓'
                     : item.due < today
@@ -116,6 +122,13 @@ export default function ReminderList({
           );
         })}
       </View>
+      {salaryItem && (
+        <SalaryConfirmation
+          item={salaryItem}
+          {...{ today, month, mutate, busy, onChange }}
+          onClose={() => setSalaryItem(null)}
+        />
+      )}
     </View>
   );
 }

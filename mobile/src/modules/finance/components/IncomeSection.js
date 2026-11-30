@@ -1,8 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   View,
   Modal,
+  Pressable,
   ScrollView,
+  StyleSheet,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
@@ -12,7 +16,7 @@ import Field from '../../../components/Field';
 import DatePicker from '../../../components/DatePicker';
 import { money } from '../../../utils/format';
 import { colors } from '../../../constants/theme';
-function SalaryConfirmation({
+export function SalaryConfirmation({
   item,
   month,
   today,
@@ -28,34 +32,81 @@ function SalaryConfirmation({
   const net =
     (Math.round(item.amount * 100) - Math.round(Number(deduction || 0) * 100)) /
     100;
+  const anim = useRef(new Animated.Value(0)).current;
+  const closing = useRef(false);
+
+  useEffect(() => {
+    Animated.timing(anim, {
+      toValue: 1,
+      duration: 240,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+      useNativeDriver: true,
+    }).start();
+  }, [anim]);
+
+  const handleClose = () => {
+    if (busy || closing.current) return;
+    closing.current = true;
+    Animated.timing(anim, {
+      toValue: 0,
+      duration: 180,
+      easing: Easing.in(Easing.cubic),
+      useNativeDriver: true,
+    }).start(() => {
+      closing.current = false;
+      onClose();
+    });
+  };
+
   return (
     <Modal
       visible
       transparent
-      animationType="slide"
-      onRequestClose={() => !busy && onClose()}
+      animationType="none"
+      onRequestClose={handleClose}
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{
           flex: 1,
           justifyContent: 'center',
-          backgroundColor: '#10271F66',
           padding: 20,
         }}
       >
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFillObject,
+            { backgroundColor: '#10271F66', opacity: anim },
+          ]}
+        >
+          <Pressable style={StyleSheet.absoluteFill} onPress={handleClose} />
+        </Animated.View>
+        <Animated.View
           style={{
             maxHeight: '90%',
             width: '100%',
             maxWidth: 480,
             alignSelf: 'center',
-            backgroundColor: colors.background,
-            borderRadius: 24,
+            opacity: anim,
+            transform: [
+              {
+                scale: anim.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.95, 1],
+                }),
+              },
+            ],
           }}
-          contentContainerStyle={{ padding: 24, gap: 18 }}
         >
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            style={{
+              width: '100%',
+              backgroundColor: colors.background,
+              borderRadius: 24,
+            }}
+            contentContainerStyle={{ padding: 24, gap: 18 }}
+          >
           <Text style={{ fontSize: 23, fontWeight: '600' }}>
             Salary credited?
           </Text>
@@ -135,9 +186,10 @@ function SalaryConfirmation({
             title="Not yet / Close"
             secondary
             disabled={busy}
-            onPress={onClose}
+            onPress={handleClose}
           />
-        </ScrollView>
+          </ScrollView>
+        </Animated.View>
       </KeyboardAvoidingView>
     </Modal>
   );

@@ -34,6 +34,7 @@ const User = mongoose.model(
   new mongoose.Schema({
     email: { type: String, unique: true },
     name: String,
+    avatar: String,
     password: String,
     salt: String,
   }),
@@ -103,20 +104,40 @@ for (const action of ['register', 'login'])
       user: user.id,
       expires: new Date(Date.now() + 30 * 86400000),
     });
-    res.json({ data: { token, user: { id: user.id, email: user.email, name: user.name } } });
+    res.json({ data: { token, user: publicUser(user) } });
   });
 
-const publicUser = (user) => ({ id: user.id, email: user.email, name: user.name || '' });
+const publicUser = (user) => ({
+  id: user.id,
+  email: user.email,
+  name: user.name || '',
+  avatar: user.avatar || '',
+});
 router.get('/profile', requireAuth, async (req, res) => {
   const user = await User.findById(req.userId);
   if (!user) throw new AppError('Account not found.', 404);
   res.json({ data: publicUser(user) });
 });
 router.put('/profile', requireAuth, async (req, res) => {
-  const name = req.body?.name;
-  if (typeof name !== 'string' || !name.trim() || name.trim().length > 80)
-    throw new AppError('Enter a name, up to 80 characters.');
-  const user = await User.findByIdAndUpdate(req.userId, { $set: { name: name.trim() } }, { new: true });
+  const { name, avatar } = req.body || {};
+  const updates = {};
+  if (name !== undefined) {
+    if (typeof name !== 'string' || !name.trim() || name.trim().length > 80)
+      throw new AppError('Enter a name, up to 80 characters.');
+    updates.name = name.trim();
+  }
+  if (avatar !== undefined) {
+    if (typeof avatar !== 'string' || avatar.length > 400000)
+      throw new AppError('Choose a smaller profile photo.');
+    updates.avatar = avatar;
+  }
+  if (!Object.keys(updates).length)
+    throw new AppError('Nothing to update.');
+  const user = await User.findByIdAndUpdate(
+    req.userId,
+    { $set: updates },
+    { new: true },
+  );
   if (!user) throw new AppError('Account not found.', 404);
   res.json({ data: publicUser(user) });
 });

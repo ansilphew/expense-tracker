@@ -10,16 +10,15 @@ export default function BalanceCard({ data, month, onMonthChange }) {
       <View style={s.heading}>
         <Wallet size={18} color="#C4DBAE" />
         <Text style={s.label}>Available balance</Text>
-        <View style={s.dot} />
-      </View>
-      <View style={{ marginTop: 14 }}>
-        <DatePicker
-          label=""
-          value={month}
-          monthOnly
-          compact
-          onChange={onMonthChange}
-        />
+        <View style={s.monthWrap}>
+          <DatePicker
+            label=""
+            value={month}
+            monthOnly
+            compact
+            onChange={onMonthChange}
+          />
+        </View>
       </View>
       <Text adjustsFontSizeToFit numberOfLines={1} style={s.amount}>
         {money(data.balance)}
@@ -53,11 +52,7 @@ const s = StyleSheet.create({
   card: { backgroundColor: '#174D3C', borderRadius: 26, padding: 24 },
   heading: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   label: { color: '#E5EDDF', fontSize: 14 },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: '#C4DBAE',
+  monthWrap: {
     marginLeft: 'auto',
   },
   amount: {
@@ -65,7 +60,7 @@ const s = StyleSheet.create({
     fontSize: 44,
     fontWeight: '600',
     letterSpacing: -1.6,
-    marginTop: 12,
+    marginTop: 16,
   },
   caption: { color: '#A9C2B2', fontSize: 12, marginTop: 5 },
   row: {

@@ -1,5 +1,6 @@
 import React, { useContext, useEffect, useState } from 'react';
 import {
+  Image,
   ScrollView,
   Platform,
   View,
@@ -7,9 +8,12 @@ import {
   StyleSheet,
   Switch,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 import Svg, { Path, Circle } from 'react-native-svg';
+import * as ImagePicker from 'expo-image-picker';
 import {
+  Camera,
   Pencil,
   LockKeyhole,
   ChevronRight,
@@ -29,14 +33,42 @@ import { SessionContext } from '../../auth/AuthGate';
 import { request, cacheScope } from '../../../api/client';
 import { refreshReminders } from '../../finance/reminders';
 
+async function pickProfilePhoto() {
+  if (Platform.OS !== 'web') {
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      throw new Error('Allow photo library access to update your profile photo.');
+    }
+  }
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsEditing: true,
+    aspect: [1, 1],
+    quality: 0.35,
+    base64: true,
+  });
+  if (result.canceled || !result.assets?.[0]) return null;
+  const asset = result.assets[0];
+  return asset.base64
+    ? `data:${asset.mimeType || 'image/jpeg'};base64,${asset.base64}`
+    : asset.uri;
+}
+
 function AccountForm({ mode, user, onClose, onSuccess, updateUser }) {
   const [name, setName] = useState(user.name || ''),
+    [avatar, setAvatar] = useState(user.avatar || ''),
     [current, setCurrent] = useState(''),
     [password, setPassword] = useState(''),
     [confirm, setConfirm] = useState(''),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   const profile = mode === 'profile';
+  const initials = (user.name?.trim() || user.email)
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
   async function save() {
     if (busy) return;
     setError('');
@@ -58,11 +90,11 @@ function AccountForm({ mode, user, onClose, onSuccess, updateUser }) {
     setBusy(true);
     try {
       if (profile) {
-        const user = await request('/auth/profile', {
+        const updated = await request('/auth/profile', {
           method: 'PUT',
-          body: JSON.stringify({ name: name.trim() }),
+          body: JSON.stringify({ name: name.trim(), avatar }),
         });
-        await updateUser(user);
+        await updateUser({ ...updated, avatar });
         onSuccess('Profile updated.');
       } else {
         await request('/auth/password', {
@@ -88,6 +120,62 @@ function AccountForm({ mode, user, onClose, onSuccess, updateUser }) {
     >
       {profile ? (
         <>
+          <View style={s.modalAvatarRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Change profile photo"
+              disabled={busy}
+              onPress={async () => {
+                setError('');
+                try {
+                  const picked = await pickProfilePhoto();
+                  if (picked) setAvatar(picked);
+                } catch (e) {
+                  setError(e.message);
+                }
+              }}
+              style={s.modalAvatar}
+            >
+              {avatar ? (
+                <Image source={{ uri: avatar }} style={s.avatarImage} />
+              ) : (
+                <Text style={s.modalInitials}>{initials}</Text>
+              )}
+              <View style={s.modalCamera}>
+                <Camera size={14} color="white" />
+              </View>
+            </Pressable>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Pressable
+                accessibilityRole="button"
+                disabled={busy}
+                onPress={async () => {
+                  setError('');
+                  try {
+                    const picked = await pickProfilePhoto();
+                    if (picked) setAvatar(picked);
+                  } catch (e) {
+                    setError(e.message);
+                  }
+                }}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '600', color: colors.primary }}>
+                  {avatar ? 'Change profile photo' : 'Add profile photo'}
+                </Text>
+              </Pressable>
+              {!!avatar && (
+                <Pressable
+                  accessibilityRole="button"
+                  disabled={busy}
+                  onPress={() => setAvatar('')}
+                >
+                  <Text style={{ fontSize: 12, color: colors.danger }}>
+                    Remove photo
+                  </Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
           <Field
             label="Name"
             value={name}
@@ -177,6 +265,9 @@ export default function SettingsScreen({ bottomPadding }) {
       live = false;
     };
   }, []);
+  const insets = useSafeAreaInsets();
+  const top = insets.top;
+  const coverH = 180 + top;
   const displayName = user.name?.trim() || 'Your profile';
   const initials = (user.name?.trim() || user.email)
     .split(/\s+/)
@@ -212,32 +303,69 @@ export default function SettingsScreen({ bottomPadding }) {
     }
   }
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={s.safe}>
+    <SafeAreaView edges={['left', 'right']} style={s.safe}>
+      <StatusBar style="light" />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.content, { paddingBottom: bottomPadding }]}
       >
-        <View style={s.cover}>
+        <View style={[s.cover, { height: coverH }]}>
           <Svg
             width="100%"
             height="100%"
-            viewBox="0 0 560 180"
-            preserveAspectRatio="xMidYMid slice"
+            viewBox={`0 0 560 ${coverH}`}
+            preserveAspectRatio="xMidYMax slice"
           >
-            <Circle cx="485" cy="25" r="130" fill="#285E48" />
-            <Circle cx="60" cy="180" r="130" fill="#356B50" />
+            <Circle cx="485" cy={25 + top * 0.5} r={130 + top * 0.4} fill="#285E48" />
+            <Circle cx="60" cy={180 + top} r="130" fill="#356B50" />
             <Path
-              d="M0 145 C110 190 140 95 280 95 C420 95 450 190 560 145 L560 180 L0 180 Z"
+              d={`M0 ${145 + top} C110 ${190 + top} 140 ${95 + top} 280 ${95 + top} C420 ${95 + top} 450 ${190 + top} 560 ${145 + top} L560 ${coverH} L0 ${coverH} Z`}
               fill={colors.background}
             />
           </Svg>
-          <Text style={s.pageTitle}>Profile</Text>
-          <Text style={s.coverBrand}>luma.</Text>
+          <Text style={[s.pageTitle, { top: 22 + top }]}>Profile</Text>
+          <Text style={[s.coverBrand, { top: 25 + top }]}>luma.</Text>
         </View>
         <View style={s.identity}>
-          <View style={s.avatar}>
-            <Text style={s.initials}>{initials}</Text>
-          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change profile photo"
+            disabled={busy}
+            onPress={async () => {
+              setError('');
+              setMessage('');
+              try {
+                const picked = await pickProfilePhoto();
+                if (!picked) return;
+                setBusy(true);
+                const updated = await request('/auth/profile', {
+                  method: 'PUT',
+                  body: JSON.stringify({
+                    name: user.name?.trim() || displayName,
+                    avatar: picked,
+                  }),
+                });
+                await updateUser({ ...updated, avatar: picked });
+                setMessage('Profile photo updated.');
+              } catch (e) {
+                setError(e.message);
+              } finally {
+                setBusy(false);
+              }
+            }}
+            style={s.avatarWrap}
+          >
+            <View style={s.avatar}>
+              {user.avatar ? (
+                <Image source={{ uri: user.avatar }} style={s.avatarImage} />
+              ) : (
+                <Text style={s.initials}>{initials}</Text>
+              )}
+            </View>
+            <View style={s.cameraBadge}>
+              <Camera size={14} color="white" />
+            </View>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Edit profile"
@@ -440,6 +568,9 @@ const s = StyleSheet.create({
     paddingHorizontal: 24,
     paddingBottom: 30,
   },
+  avatarWrap: {
+    position: 'relative',
+  },
   avatar: {
     width: 108,
     height: 108,
@@ -447,6 +578,51 @@ const s = StyleSheet.create({
     borderWidth: 6,
     borderColor: colors.background,
     backgroundColor: '#D8E7CB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  avatarImage: {
+    width: '100%',
+    height: '100%',
+  },
+  cameraBadge: {
+    position: 'absolute',
+    right: 2,
+    bottom: 2,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: colors.primary,
+    borderWidth: 2.5,
+    borderColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalAvatarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  modalAvatar: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: '#D8E7CB',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  modalInitials: { fontSize: 22, fontWeight: '600', color: colors.primary },
+  modalCamera: {
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -4,14 +4,13 @@ import {
   ScrollView,
   Pressable,
   StyleSheet,
-  RefreshControl,
   ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ChevronLeft, ArrowDownUp } from 'lucide-react-native';
+import { ArrowDownUp } from 'lucide-react-native';
 import Text from '../../../components/Typography';
 import Button from '../../../components/Button';
-import MonthSelector from '../components/MonthSelector';
+import DatePicker from '../../../components/DatePicker';
 import useActivity from '../../activity/useActivity';
 import TransactionCard from '../../activity/TransactionCard';
 import IncomeDetails from '../../activity/IncomeDetails';
@@ -36,27 +35,10 @@ export default function ExpenseScreen({
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={[s.content, { paddingBottom: bottomPadding }]}
-        refreshControl={
-          <RefreshControl
-            refreshing={loading}
-            onRefresh={reload}
-            tintColor={colors.primary}
-          />
-        }
       >
         <View style={s.header}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Back to Home"
-            onPress={onBack}
-            style={s.back}
-          >
-            <ChevronLeft size={23} color={colors.primary} />
-          </Pressable>
           <Text style={s.heading}>My transactions</Text>
-          <View style={{ width: 44 }} />
         </View>
-        <MonthSelector month={month} onChange={onMonthChange} />
         <View style={s.filters}>
           {[
             ['all', 'All'],
@@ -75,6 +57,15 @@ export default function ExpenseScreen({
               </Text>
             </Pressable>
           ))}
+          <View style={s.monthIcon}>
+            <DatePicker
+              label=""
+              value={month}
+              monthOnly
+              iconOnly
+              onChange={onMonthChange}
+            />
+          </View>
         </View>
         {!!error && (
           <View style={{ gap: 12 }}>
@@ -138,28 +129,24 @@ const s = StyleSheet.create({
     alignSelf: 'center',
   },
   header: {
+    alignItems: 'flex-start',
+    marginBottom: 6,
+  },
+  heading: { fontSize: 26, fontWeight: '600', color: colors.ink },
+  filters: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
+    gap: 8,
+    marginTop: 6,
     marginBottom: 10,
   },
-  back: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: 'white',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  heading: { fontSize: 22, fontWeight: '600', letterSpacing: -0.5 },
-  filters: { flexDirection: 'row', gap: 10, marginTop: 6, marginBottom: 10 },
   chip: {
-    paddingVertical: 13,
-    paddingHorizontal: 22,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
     borderRadius: 24,
     backgroundColor: 'white',
   },
+  monthIcon: { marginLeft: 'auto' },
   selected: { backgroundColor: colors.primary },
   filterText: { fontSize: 14, fontWeight: '600' },
   empty: { alignItems: 'center', padding: 30, gap: 14 },

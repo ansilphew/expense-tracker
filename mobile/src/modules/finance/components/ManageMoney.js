@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
-import { View, Pressable } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Pressable, PanResponder, StyleSheet } from 'react-native';
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, ChevronUp } from 'lucide-react-native';
 import Text from '../../../components/Typography';
 import Field from '../../../components/Field';
 import Button from '../../../components/Button';
 import DatePicker from '../../../components/DatePicker';
+import Sheet from '../../../components/Sheet';
 import { money } from '../../../utils/format';
 import { colors } from '../../../constants/theme';
 function Editor({ item, type, mutate, onChange, busy, month }) {
@@ -31,15 +33,27 @@ function Editor({ item, type, mutate, onChange, busy, month }) {
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen(!open)}
-        style={{ minHeight: 44, justifyContent: 'center' }}
+        style={{
+          minHeight: 44,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+        }}
       >
-        <Text style={{ fontWeight: '600' }}>
-          {item.title} · {money(item.amount)}
-          {item.cancelledFrom ? ' · Cancelled' : ''}
-        </Text>
-        <Text style={{ fontSize: 12, color: colors.muted }}>
-          {open ? 'Close' : 'Manage'}
-        </Text>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ fontWeight: '600', color: colors.ink }}>
+            {item.title} · {money(item.amount)}
+          </Text>
+          {!!item.cancelledFrom && (
+            <Text style={{ fontSize: 12, color: colors.muted }}>Cancelled</Text>
+          )}
+        </View>
+        {open ? (
+          <ChevronUp size={18} color={colors.muted} />
+        ) : (
+          <ChevronDown size={18} color={colors.muted} />
+        )}
       </Pressable>
       {open && (
         <>
@@ -153,57 +167,109 @@ function Editor({ item, type, mutate, onChange, busy, month }) {
     </View>
   );
 }
-export default function ManageMoney({ data, ...props }) {
-  const [open, setOpen] = useState(false);
+export function ManageMoneyModal({ data, onClose, ...props }) {
+  const [tab, setTab] = useState('income');
+  const pan = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) =>
+          Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4,
+        onPanResponderRelease: (_, g) => {
+          if (g.dx < -40) setTab('expense');
+          else if (g.dx > 40) setTab('income');
+        },
+      }),
+    [],
+  );
+  const schedules =
+    tab === 'income'
+      ? data.schedules.filter((i) => i.kind === 'salary')
+      : data.schedules.filter((i) => i.kind !== 'salary');
+  const credits = tab === 'income' ? data.credits : [];
+
   return (
-    <View
-      style={{
-        gap: 12,
-        borderTopWidth: 1,
-        borderColor: colors.border,
-        paddingTop: 16,
-      }}
-    >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-        style={{ paddingVertical: 12 }}
-      >
-        <Text style={{ fontSize: 16, fontWeight: '600' }}>
-          Manage saved entries {open ? '−' : '+'}
-        </Text>
-      </Pressable>
-      {open && (
-        <>
-          {[
-            [
-              'Income',
-              data.schedules.filter((i) => i.kind === 'salary'),
-              data.credits,
-            ],
-            ['Expenses', data.schedules.filter((i) => i.kind !== 'salary'), []],
-          ].map(([heading, schedules, credits]) => (
-            <View key={heading} style={{ gap: 10 }}>
-              <Text style={{ fontWeight: '600' }}>{heading}</Text>
-              {!schedules.length && !credits.length && (
-                <Text style={{ color: colors.muted }}>No saved entries.</Text>
-              )}
-              {schedules.map((item) => (
-                <Editor
-                  key={item._id}
-                  item={item}
-                  type="schedules"
-                  {...props}
-                />
-              ))}
-              {credits.map((item) => (
-                <Editor key={item._id} item={item} type="credits" {...props} />
-              ))}
-            </View>
-          ))}
-        </>
-      )}
-    </View>
+    <Sheet title="Manage income & expense" onClose={onClose} busy={props.busy}>
+      <View style={s.tabs}>
+        {[
+          ['income', 'Income', ArrowDownLeft],
+          ['expense', 'Expense', ArrowUpRight],
+        ].map(([id, label, Icon]) => {
+          const active = tab === id;
+          return (
+            <Pressable
+              key={id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              onPress={() => setTab(id)}
+              style={[s.tab, active && s.tabActive]}
+            >
+              <Icon size={16} color={active ? 'white' : colors.primary} />
+              <Text style={[s.tabText, active && { color: 'white' }]}>
+                {label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View {...pan.panHandlers} style={{ gap: 10, minHeight: 160 }}>
+        {!schedules.length && !credits.length ? (
+          <View style={s.empty}>
+            <Text style={{ color: colors.muted, textAlign: 'center' }}>
+              No saved {tab} entries yet.
+            </Text>
+          </View>
+        ) : (
+          <>
+            {schedules.map((item) => (
+              <Editor
+                key={item._id}
+                item={item}
+                type="schedules"
+                {...props}
+              />
+            ))}
+            {credits.map((item) => (
+              <Editor key={item._id} item={item} type="credits" {...props} />
+            ))}
+          </>
+        )}
+      </View>
+    </Sheet>
   );
 }
+
+const s = StyleSheet.create({
+  tabs: {
+    flexDirection: 'row',
+    backgroundColor: colors.surface,
+    padding: 4,
+    borderRadius: 16,
+    gap: 6,
+  },
+  tab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 11,
+    borderRadius: 12,
+  },
+  tabActive: {
+    backgroundColor: colors.primary,
+  },
+  tabText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.ink,
+  },
+  empty: {
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    padding: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
+
+export default ManageMoneyModal;

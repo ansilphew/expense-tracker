@@ -16,6 +16,8 @@ export default function DatePicker({
   monthOnly = false,
   disabled = false,
   compact = false,
+  plain = false,
+  iconOnly = false,
 }) {
   const [open, setOpen] = useState(false),
     [visible, setVisible] = useState((value || localDate()).slice(0, 7));
@@ -27,33 +29,51 @@ export default function DatePicker({
     onChange(date);
     setOpen(false);
   };
+  const minimal = compact || plain;
   return (
     <View style={{ gap: 8 }}>
       {!!label && <Text style={s.label}>{label}</Text>}
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={label || 'Choose month'}
+        accessibilityLabel={
+          label || (monthOnly ? `Choose month (${monthLabel(value)})` : 'Choose month')
+        }
         disabled={disabled}
+        hitSlop={minimal ? 10 : undefined}
         onPress={() => {
           setVisible((value || localDate()).slice(0, 7));
           setOpen(true);
         }}
-        style={[s.field, compact && s.compact]}
+        style={
+          iconOnly
+            ? s.iconButton
+            : [s.field, compact && !plain && s.compact, plain && s.plain]
+        }
       >
-        {!compact && <CalendarDays size={19} color={colors.primary} />}
-        <Text style={compact ? s.compactText : { flex: 1 }}>
-          {monthOnly
-            ? monthLabel(value)
-            : new Date((value || localDate()) + 'T12:00:00').toLocaleDateString(
-                'en-IN',
-                { day: 'numeric', month: 'short', year: 'numeric' },
-              )}
-        </Text>
-        <ChevronRight
-          size={compact ? 14 : 17}
-          color={compact ? '#C4DBAE' : colors.muted}
-          style={compact && { transform: [{ rotate: '90deg' }] }}
-        />
+        {iconOnly ? (
+          <CalendarDays size={20} color={colors.primary} />
+        ) : (
+          <>
+            {!minimal && <CalendarDays size={19} color={colors.primary} />}
+            <Text
+              style={
+                plain
+                  ? [s.plainText, compact && s.plainCompactText]
+                  : compact
+                    ? s.compactText
+                    : { flex: 1 }
+              }
+            >
+              {monthOnly
+                ? monthLabel(value)
+                : new Date((value || localDate()) + 'T12:00:00').toLocaleDateString(
+                    'en-IN',
+                    { day: 'numeric', month: 'short', year: 'numeric' },
+                  )}
+            </Text>
+            {!minimal && <ChevronRight size={17} color={colors.muted} />}
+          </>
+        )}
       </Pressable>
       <Modal
         visible={open}
@@ -189,16 +209,36 @@ const s = StyleSheet.create({
     minHeight: 48,
   },
   compact: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#FFFFFF14',
+    alignSelf: 'flex-end',
+    backgroundColor: 'transparent',
     borderWidth: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    minHeight: 44,
-    borderRadius: 22,
-    gap: 6,
+    paddingHorizontal: 0,
+    paddingVertical: 4,
+    minHeight: 0,
+    borderRadius: 0,
+    gap: 0,
   },
-  compactText: { color: '#E5EDDF', fontSize: 12, fontWeight: '600' },
+  compactText: { color: '#C4DBAE', fontSize: 13, fontWeight: '600' },
+  plain: {
+    alignSelf: 'center',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    minHeight: 0,
+    borderRadius: 0,
+    gap: 0,
+  },
+  plainText: { color: colors.ink, fontSize: 16, fontWeight: '600' },
+  plainCompactText: { color: colors.ink, fontSize: 13, fontWeight: '600' },
+  iconButton: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: 'white',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   overlay: {
     flex: 1,
     backgroundColor: '#10271F66',

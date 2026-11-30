@@ -2,7 +2,8 @@ import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import Text from '../../../components/Typography';
 import Svg, { Circle } from 'react-native-svg';
-import { money, monthLabel } from '../../../utils/format';
+import MonthSelector from '../../expenses/components/MonthSelector';
+import { money } from '../../../utils/format';
 import { colors } from '../../../constants/theme';
 const palette = [
   '#174D3C',
@@ -12,7 +13,7 @@ const palette = [
   '#9BADA2',
   '#D4DDD0',
 ];
-export default function SpendingReport({ data, month }) {
+export default function SpendingReport({ data, month, onMonthChange }) {
   const sorted = [...data.categories]
       .filter((c) => c.total > 0)
       .sort((a, b) => b.total - a.total),
@@ -23,7 +24,7 @@ export default function SpendingReport({ data, month }) {
     <View style={{ gap: 24 }}>
       <View style={s.heading}>
         <Text style={s.title}>Your spending</Text>
-        <Text style={s.muted}>{monthLabel(month)}</Text>
+        <MonthSelector month={month} onChange={onMonthChange} compact />
       </View>
       <View style={{ alignItems: 'center' }}>
         <View style={{ width: 220, height: 220 }}>

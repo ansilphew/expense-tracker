@@ -47,7 +47,7 @@ export default function MobileLayout() {
     const animation = Animated.timing(progress, {
       toValue: 1,
       duration: TRANSITION_DURATION,
-      easing: Easing.out(Easing.cubic),
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
       useNativeDriver: true,
     });
     animation.start();
@@ -75,13 +75,13 @@ export default function MobileLayout() {
           {
             opacity: progress.interpolate({
               inputRange: [0, 1],
-              outputRange: [0.35, 1],
+              outputRange: [0, 1],
             }),
             transform: [
               {
                 translateX: progress.interpolate({
                   inputRange: [0, 1],
-                  outputRange: [18 * direction.current, 0],
+                  outputRange: [10 * direction.current, 0],
                 }),
               },
             ],

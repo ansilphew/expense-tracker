@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ScrollView,
   View,
-  RefreshControl,
   Pressable,
   StyleSheet,
   ActivityIndicator,
@@ -10,20 +9,20 @@ import {
 import Text from '../../components/Typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
-  Plus,
-  ChevronDown,
-  ChevronUp,
   Wallet,
   ArrowUpRight,
+  ArrowDownLeft,
+  SlidersHorizontal,
+  Repeat,
+  ChevronRight,
 } from 'lucide-react-native';
 import useFinance from './useFinance';
 import BalanceCard from './components/BalanceCard';
-import IncomeSection from './components/IncomeSection';
 import ReminderList from './components/ReminderList';
 import MoneySetup from './components/MoneySetup';
-import ManageMoney from './components/ManageMoney';
+import { ManageMoneyModal } from './components/ManageMoney';
 import SpendingReport from './components/SpendingReport';
-import MonthSelector from '../expenses/components/MonthSelector';
+import Sheet from '../../components/Sheet';
 import { localDate } from '../../utils/format';
 import { colors } from '../../constants/theme';
 export default function FinanceScreen({
@@ -36,12 +35,11 @@ export default function FinanceScreen({
   onAddExpense,
   addDisabled,
 }) {
-  const { data, error, busy, refreshing, mutate, reload } = useFinance(
+  const { data, error, busy, mutate, reload } = useFinance(
     month,
     revision,
   );
-  const [setup, setSetup] = useState(false),
-    [manage, setManage] = useState(false);
+  const [modal, setModal] = useState(null);
   const today = localDate(),
     hour = new Date().getHours();
   const props = { mutate, busy, today, month, onChange };
@@ -53,33 +51,26 @@ export default function FinanceScreen({
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={reload}
-            tintColor={colors.primary}
-          />
-        }
         contentContainerStyle={[s.content, { paddingBottom: bottomPadding }]}
       >
-        <View style={s.header}>
-          <View>
-            <Text style={s.brand}>
-              luma<Text style={{ color: '#87A979' }}>.</Text>
-            </Text>
-            <Text style={s.muted}>
-              {mode === 'report'
-                ? 'A clearer view of your money'
-                : `Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}. Make room for more.`}
-            </Text>
+        {mode === 'report' ? (
+          <View style={s.reportHeader}>
+            <Text style={s.reportTitle}>Analytics</Text>
           </View>
-          <View style={s.logo}>
-            <Wallet size={22} color={colors.primary} />
+        ) : (
+          <View style={s.header}>
+            <View>
+              <Text style={s.brand}>
+                luma<Text style={{ color: '#87A979' }}>.</Text>
+              </Text>
+              <Text style={s.muted}>
+                {`Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}. Make room for more.`}
+              </Text>
+            </View>
+            <View style={s.logo}>
+              <Wallet size={22} color={colors.primary} />
+            </View>
           </View>
-        </View>
-        {mode === 'report' && <Text style={s.title}>Analytics</Text>}
-        {mode === 'report' && (
-          <MonthSelector month={month} onChange={onMonthChange} />
         )}
         {!!error && (
           <Text accessibilityRole="alert" style={{ color: colors.danger }}>
@@ -96,7 +87,11 @@ export default function FinanceScreen({
             </Text>
           </View>
         ) : mode === 'report' ? (
-          <SpendingReport data={data} month={month} />
+          <SpendingReport
+            data={data}
+            month={month}
+            onMonthChange={onMonthChange}
+          />
         ) : (
           <>
             <BalanceCard
@@ -104,59 +99,119 @@ export default function FinanceScreen({
               month={month}
               onMonthChange={onMonthChange}
             />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Add expense"
-              disabled={addDisabled}
-              onPress={onAddExpense}
-              style={({ pressed }) => [
-                s.add,
-                { opacity: pressed || addDisabled ? 0.5 : 1 },
-              ]}
-            >
-              <Plus size={20} color={colors.primary} />
-              <Text style={s.addText}>Add expense</Text>
-              <ArrowUpRight
-                size={18}
-                color={colors.primary}
-                style={{ marginLeft: 'auto' }}
-              />
-            </Pressable>
-            <IncomeSection data={data} {...props} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: setup }}
-              onPress={() => setSetup(!setup)}
-              style={s.tool}
-            >
-              <Text style={s.toolTitle}>Add income / salary</Text>
-              <Plus size={20} color={colors.primary} />
-            </Pressable>
-            {setup && <MoneySetup section="income" {...props} />}
-            <ReminderList
-              items={
-                data.expenseReminders ||
-                data.reminders.filter((i) => i.kind !== 'salary')
-              }
-              {...props}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ expanded: manage }}
-              onPress={() => setManage(!manage)}
-              style={s.tool}
-            >
-              <Text style={s.toolTitle}>Add rent, bill or EMI</Text>
-              <Plus size={20} color={colors.primary} />
-            </Pressable>
-            {manage && <MoneySetup section="expense" {...props} />}
-            <ManageMoney data={data} {...props} />
+            <View style={s.quickRow}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add expense"
+                disabled={addDisabled}
+                onPress={onAddExpense}
+                style={({ pressed }) => [
+                  s.quickCard,
+                  { opacity: pressed || addDisabled ? 0.6 : 1 },
+                ]}
+              >
+                <View style={s.quickIcon}>
+                  <ArrowUpRight size={20} color={colors.primary} />
+                </View>
+                <Text style={s.quickTitle}>Expense</Text>
+                <Text style={s.quickSub}>Log spending</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add income"
+                onPress={() => setModal('income')}
+                style={({ pressed }) => [
+                  s.quickCard,
+                  { opacity: pressed ? 0.6 : 1 },
+                ]}
+              >
+                <View style={s.quickIcon}>
+                  <ArrowDownLeft size={20} color={colors.primary} />
+                </View>
+                <Text style={s.quickTitle}>Income</Text>
+                <Text style={s.quickSub}>Salary or credit</Text>
+              </Pressable>
+            </View>
+            <ReminderList items={data.reminders} {...props} />
+            <View style={s.actionCards}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Manage income and expense"
+                onPress={() => setModal('manage')}
+                style={({ pressed }) => [
+                  s.actionCard,
+                  { opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <View style={s.actionIcon}>
+                  <SlidersHorizontal size={19} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={s.actionTitle}>Manage income & expense</Text>
+                  <Text style={s.actionSub}>Edit or cancel saved items</Text>
+                </View>
+                <ChevronRight size={18} color={colors.muted} />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Add rent, bill or EMI"
+                onPress={() => setModal('expense')}
+                style={({ pressed }) => [
+                  s.actionCard,
+                  { opacity: pressed ? 0.7 : 1 },
+                ]}
+              >
+                <View style={s.actionIcon}>
+                  <Repeat size={19} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={s.actionTitle}>Add rent, bill or EMI</Text>
+                  <Text style={s.actionSub}>Set up recurring payments</Text>
+                </View>
+                <ChevronRight size={18} color={colors.muted} />
+              </Pressable>
+            </View>
             <Text style={[s.muted, { textAlign: 'center', marginTop: 6 }]}>
               A little clarity. Every day.
             </Text>
           </>
         )}
       </ScrollView>
+      {modal === 'income' && (
+        <Sheet
+          title="Add income"
+          onClose={() => setModal(null)}
+          busy={busy}
+        >
+          <MoneySetup
+            section="income"
+            inModal
+            onDone={() => setModal(null)}
+            {...props}
+          />
+        </Sheet>
+      )}
+      {modal === 'expense' && (
+        <Sheet
+          title="Add rent, bill or EMI"
+          onClose={() => setModal(null)}
+          busy={busy}
+        >
+          <MoneySetup
+            section="expense"
+            inModal
+            onDone={() => setModal(null)}
+            {...props}
+          />
+        </Sheet>
+      )}
+      {modal === 'manage' && data && (
+        <ManageMoneyModal
+          data={data}
+          onClose={() => setModal(null)}
+          {...props}
+        />
+      )}
     </SafeAreaView>
   );
 }
@@ -174,6 +229,14 @@ const s = StyleSheet.create({
     alignItems: 'center',
     marginTop: 4,
   },
+  reportHeader: {
+    alignItems: 'flex-start',
+  },
+  reportTitle: {
+    fontSize: 26,
+    fontWeight: '600',
+    color: colors.ink,
+  },
   brand: {
     fontSize: 30,
     fontWeight: '700',
@@ -189,33 +252,61 @@ const s = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { fontSize: 30, fontWeight: '600', color: colors.ink },
-  add: {
+  quickRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.pale,
-    borderRadius: 17,
-    padding: 18,
-    marginTop: -8,
+    gap: 12,
   },
-  addText: { fontSize: 16, fontWeight: '600', color: colors.primary },
-  tools: {
-    borderTopWidth: 1,
-    borderColor: colors.border,
-    paddingTop: 8,
+  quickCard: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    padding: 16,
     gap: 8,
   },
-  tool: {
-    paddingVertical: 14,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  quickIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: colors.pale,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  toolTitle: {
+  quickTitle: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.ink,
+    marginTop: 2,
+  },
+  quickSub: {
+    fontSize: 12,
+    color: colors.muted,
+  },
+  actionCards: {
+    gap: 12,
+  },
+  actionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    padding: 16,
+  },
+  actionIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: colors.pale,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionTitle: {
     fontSize: 15,
     fontWeight: '600',
     color: colors.ink,
-    marginBottom: 3,
+  },
+  actionSub: {
+    fontSize: 12,
+    color: colors.muted,
   },
 });

@@ -5,10 +5,10 @@ import {
   ScrollView,
   Pressable,
   StyleSheet,
-  RefreshControl,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Circle } from 'react-native-svg';
 import {
   ChevronLeft,
   ChevronRight,
@@ -29,6 +29,7 @@ export default function CalendarScreen({
   onAddExpense,
   addDisabled,
 }) {
+  const insets = useSafeAreaInsets();
   const today = localDate(),
     [selected, setSelected] = useState(today),
     [income, setIncome] = useState(null);
@@ -56,22 +57,26 @@ export default function CalendarScreen({
         });
   return (
     <SafeAreaView
-      edges={['top', 'left', 'right']}
+      edges={['left', 'right']}
       style={{ flex: 1, backgroundColor: colors.primary }}
     >
       <StatusBar style="light" />
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={s.content}
-        refreshControl={
-          <RefreshControl
-            refreshing={loading}
-            onRefresh={reload}
-            tintColor="white"
-          />
-        }
       >
-        <View style={s.top}>
+        <View style={[s.top, { paddingTop: 22 + insets.top }]}>
+          <View style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Svg
+              width="100%"
+              height="100%"
+              viewBox="0 0 560 420"
+              preserveAspectRatio="xMidYMid slice"
+            >
+              <Circle cx="485" cy="35" r="145" fill="#285E48" />
+              <Circle cx="55" cy="360" r="150" fill="#356B50" />
+            </Svg>
+          </View>
           <View style={s.header}>
             <Text style={s.title}>Calendar</Text>
             <Pressable
@@ -272,7 +277,7 @@ export default function CalendarScreen({
 }
 const s = StyleSheet.create({
   content: { maxWidth: 560, width: '100%', alignSelf: 'center', flexGrow: 1 },
-  top: { padding: 22, paddingBottom: 20 },
+  top: { padding: 22, paddingBottom: 20, overflow: 'hidden' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
