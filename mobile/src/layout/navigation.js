@@ -7,6 +7,12 @@ export const NAV_ITEMS = [
     activeIcon: 'bar-chart',
   },
   {
+    id: 'goals',
+    label: 'Goals',
+    icon: 'flag-outline',
+    activeIcon: 'flag',
+  },
+  {
     id: 'calendar',
     label: 'Calendar',
     icon: 'calendar-outline',

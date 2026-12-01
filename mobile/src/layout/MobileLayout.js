@@ -101,8 +101,9 @@ export default function MobileLayout() {
             addDisabled={!data.categories.length}
             onAddExpense={(date) => setForm({ date })}
           />
-        ) : activeTab === 'home' || activeTab === 'report' ? (
+        ) : ['home', 'report', 'goals'].includes(activeTab) ? (
           <FinanceScreen
+            key={activeTab}
             onAddExpense={() => selectTab('add')}
             addDisabled={!data.categories.length}
             mode={activeTab}

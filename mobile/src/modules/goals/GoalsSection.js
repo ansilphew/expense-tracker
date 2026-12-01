@@ -1,14 +1,6 @@
 import React, { useRef, useState } from "react";
 import { View, Pressable, StyleSheet } from "react-native";
-import {
-  Bike,
-  Plane,
-  House,
-  Sparkles,
-  Plus,
-  Check,
-  ArrowUpRight,
-} from "lucide-react-native";
+import { Bike, Plane, House, Sparkles, Plus, Check } from "lucide-react-native";
 import Text from "../../components/Typography";
 import Sheet from "../../components/Sheet";
 import Field from "../../components/Field";
@@ -104,19 +96,27 @@ export default function GoalsSection({ data, mutate, busy, error, onChange }) {
   }
   return (
     <View style={s.section}>
-      <View style={s.row}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={s.heading}>Little steps, big plans</Text>
-          <Text style={s.muted}>A space for the things you’re saving for.</Text>
+      <View style={s.total}>
+        <View style={s.row}>
+          <View style={{ flex: 1, gap: 6 }}>
+            <Text style={s.muted}>Set aside for your goals</Text>
+            <Text style={s.totalAmount}>{money(data.goalSavings)}</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Create savings goal"
+            onPress={() => open("create")}
+            style={({ pressed }) => [
+              s.add,
+              { backgroundColor: colors.surface, opacity: pressed ? 0.7 : 1 },
+            ]}
+          >
+            <Plus size={20} color={colors.primary} />
+          </Pressable>
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Create savings goal"
-          onPress={() => open("create")}
-          style={s.add}
-        >
-          <Plus size={20} color={colors.primary} />
-        </Pressable>
+        <Text style={s.muted}>
+          Already excluded from your available balance
+        </Text>
       </View>
       {!!success && (
         <Text accessibilityRole="alert" style={s.note}>
@@ -140,13 +140,6 @@ export default function GoalsSection({ data, mutate, busy, error, onChange }) {
         </View>
       ) : (
         <>
-          <View style={s.total}>
-            <Text style={s.muted}>Set aside for your goals</Text>
-            <Text style={s.totalAmount}>{money(data.goalSavings)}</Text>
-            <Text style={s.muted}>
-              Already excluded from your available balance
-            </Text>
-          </View>
           {goals.map((goal) => {
             const Icon =
               types.find((t) => t.id === goal.kind)?.Icon || Sparkles;
@@ -159,13 +152,7 @@ export default function GoalsSection({ data, mutate, busy, error, onChange }) {
             );
             const left = goal.target - goal.saved;
             return (
-              <Pressable
-                key={goal._id}
-                accessibilityRole="button"
-                accessibilityLabel={`${goal.title}, ${percent}% saved. View goal`}
-                onPress={() => open("detail", goal._id)}
-                style={({ pressed }) => [s.card, pressed && { opacity: 0.8 }]}
-              >
+              <View key={goal._id} style={s.card}>
                 <View style={s.row}>
                   <View style={s.icon}>
                     <Icon size={22} color={colors.primary} />
@@ -176,7 +163,20 @@ export default function GoalsSection({ data, mutate, busy, error, onChange }) {
                       Wish date · {displayDate(goal.wishDate)}
                     </Text>
                   </View>
-                  <ArrowUpRight size={20} color={colors.primary} />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${complete ? "View" : "Add money to"} ${goal.title}`}
+                    onPress={() => open("detail", goal._id)}
+                    style={({ pressed }) => [
+                      s.moneyButton,
+                      pressed && { opacity: 0.7 },
+                    ]}
+                  >
+                    {!complete && <Plus size={15} color={colors.surface} />}
+                    <Text style={s.moneyButtonText}>
+                      {complete ? "View goal" : "Add money"}
+                    </Text>
+                  </Pressable>
                 </View>
                 <View style={s.row}>
                   <Text style={s.amount}>
@@ -209,7 +209,7 @@ export default function GoalsSection({ data, mutate, busy, error, onChange }) {
                     </Text>
                   )}
                 </View>
-              </Pressable>
+              </View>
             );
           })}
         </>
@@ -384,6 +384,17 @@ export default function GoalsSection({ data, mutate, busy, error, onChange }) {
   );
 }
 const s = StyleSheet.create({
+  moneyButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    minHeight: 44,
+    paddingHorizontal: 10,
+    borderRadius: 14,
+    backgroundColor: colors.primary,
+  },
+  moneyButtonText: { fontSize: 12, fontWeight: "600", color: colors.surface },
   section: { gap: 14 },
   row: { flexDirection: "row", alignItems: "center", gap: 12 },
   heading: { fontSize: 19, fontWeight: "600", color: colors.ink },

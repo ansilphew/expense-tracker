@@ -56,9 +56,9 @@ export default function FinanceScreen({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[s.content, { paddingBottom: bottomPadding }]}
       >
-        {mode === 'report' ? (
+        {mode === 'report' || mode === 'goals' ? (
           <View style={s.reportHeader}>
-            <Text style={s.reportTitle}>Analytics</Text>
+            <Text style={s.reportTitle}>{mode === 'goals' ? 'Goals' : 'Analytics'}</Text>
           </View>
         ) : (
           <View style={s.header}>
@@ -89,6 +89,8 @@ export default function FinanceScreen({
                 : 'Loading your money…'}
             </Text>
           </View>
+        ) : mode === 'goals' ? (
+          <GoalsSection data={data} mutate={mutate} busy={busy} error={error} onChange={onChange} />
         ) : mode === 'report' ? (
           <SpendingReport
             data={data}
@@ -135,7 +137,6 @@ export default function FinanceScreen({
                 <Text style={s.quickSub}>Salary or credit</Text>
               </Pressable>
             </View>
-            <GoalsSection data={data} mutate={mutate} busy={busy} error={error} onChange={onChange} />
             <ReminderList items={data.reminders} {...props} />
             <View style={s.actionCards}>
               <Pressable
