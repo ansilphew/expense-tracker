@@ -1,3 +1,4 @@
+import { Savings, savedCents, publicGoals } from '../goals/goals.model.js';
 import { getActivity } from './activity.service.js';
 import { Router } from 'express';
 import mongoose from 'mongoose';
@@ -103,10 +104,11 @@ router.get('/transactions', async (req, res) => {
 });
 router.get('/', async (req, res) => {
   const month = validateMonth(req.query.month);
-  const [expenses, credits, schedules] = await Promise.all([
+  const [expenses, credits, schedules, savings] = await Promise.all([
     Expense.find().lean(),
     Credit.find().lean(),
     Schedule.find().lean(),
+    Savings.findOne().lean(),
   ]);
   const monthlyExpenses = expenses.filter((e) => e.date.startsWith(month)),
     monthlyCredits = credits.filter((e) => e.date.startsWith(month));
@@ -123,7 +125,9 @@ router.get('/', async (req, res) => {
   const sum = (items) => items.reduce((n, e) => n + cents(e.amount), 0) / 100;
   res.json({
     data: {
-      balance: (cents(sum(credits)) - cents(sum(expenses))) / 100,
+      balance: (cents(sum(credits)) - cents(sum(expenses)) - savedCents(savings)) / 100,
+      goalSavings: savedCents(savings) / 100,
+      goals: publicGoals(savings),
       income: sum(monthlyCredits),
       spent: sum(monthlyExpenses),
       credits: monthlyCredits,

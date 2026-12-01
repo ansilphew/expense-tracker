@@ -1,3 +1,4 @@
+import GoalsSection from '../goals/GoalsSection';
 import React, { useState } from 'react';
 import {
   ScrollView,
@@ -5,6 +6,7 @@ import {
   Pressable,
   StyleSheet,
   ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import Text from '../../components/Typography';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -50,6 +52,7 @@ export default function FinanceScreen({
     >
       <ScrollView
         showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={false} onRefresh={reload} tintColor={colors.primary} />}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[s.content, { paddingBottom: bottomPadding }]}
       >
@@ -132,6 +135,7 @@ export default function FinanceScreen({
                 <Text style={s.quickSub}>Salary or credit</Text>
               </Pressable>
             </View>
+            <GoalsSection data={data} mutate={mutate} busy={busy} error={error} onChange={onChange} />
             <ReminderList items={data.reminders} {...props} />
             <View style={s.actionCards}>
               <Pressable
